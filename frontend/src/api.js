@@ -1,3 +1,5 @@
+import { fetchJson } from "./pwa/net.js";
+
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
 export function getToken() {
@@ -26,18 +28,7 @@ async function req(path, options = {}) {
   const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`${API_URL}${path}`, { ...options, headers });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const message = typeof data.error === "string"
-      ? data.error
-      : data.error?.message || data.message || res.statusText;
-    const err = new Error(message);
-    err.status = res.status;
-    err.code = data.error;
-    throw err;
-  }
-  return data;
+  return fetchJson((u, o) => fetch(u, o), `${API_URL}${path}`, { ...options, headers });
 }
 
 export const api = {

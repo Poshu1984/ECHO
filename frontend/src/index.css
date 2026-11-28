@@ -1393,3 +1393,14 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 .brand-login-lockup { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .brand-seal-lg { width: 64px; height: 64px; border-radius: 16px; }
 .brand-name-lg { font-family: var(--ls-font-display); font-size: 3rem; line-height: 1; color: var(--ls-ink); letter-spacing: 0.02em; }
+
+/* Offline notice (PWA) */
+.offline-banner {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--ls-ink);
+  color: #fff;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}

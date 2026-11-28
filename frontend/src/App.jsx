@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, clearSession, loadUser, setSession } from "./api.js";
+import { shouldDropSession } from "./pwa/net.js";
+import { useOnline } from "./pwa/useOnline.js";
 import { t } from "./i18n.js";
 import { armAudio, cachedVoices, createCloudAudio, listDeviceVoices, pickGoogleVoice, settleAudioRoute, speakOnDevice, stopDeviceSpeech } from "./tts.js";
 import {
@@ -91,6 +93,7 @@ export default function App() {
   const [nodes, setNodes] = useState([]);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [installHint, setInstallHint] = useState(false);
+  const online = useOnline();
   const [trackId, setTrackId] = useState("");
   const beat = useBeatAudio();
   const trackRef = useRef({ id: "", tokens: [], text: "", mode: "", key: "" });
@@ -142,7 +145,12 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (!user) return;
-    api.me().then((d) => setUser(d.user)).catch(() => { clearSession(); setUser(null); });
+    api.me().then((d) => setUser(d.user)).catch((error) => {
+      // Offline or a restarting backend must not sign the learner out.
+      if (!shouldDropSession(error)) return;
+      clearSession();
+      setUser(null);
+    });
   }, []);
 
   useEffect(() => {
@@ -950,6 +958,7 @@ export default function App() {
           </div>
           <img src="/brand/mascots/lingostep-lineup.png" alt="" className="brand-lineup mx-auto" />
           <p className="slogan">{tr("tag")}</p>
+          {!online && <p role="status" className="offline-banner mt-3">{tr("offlineLogin")}</p>}
           <h1 className="text-2xl mt-3 text-center">{authMode === "login" ? tr("login") : tr("register")}</h1>
           <label className="block mt-4 text-sm text-[var(--mute)]">{tr("username")}
             <input value={handle} onChange={(e) => setHandle(e.target.value)} className="field mt-1" />
@@ -1082,6 +1091,7 @@ export default function App() {
           {tr("logout")}
         </button>
       </header>
+      {!online && <p role="status" className="offline-banner">{tr("offlineBanner")}</p>}
       <nav className="app-nav">
         {nav.map((n) => {
           const closed = ["vocab", "examples", "scenes", "exams"].includes(n.id) && !canAccess(user, n.id);

@@ -37,7 +37,25 @@ export default [
     languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: { ...globals.node } },
   },
   {
-    files: ["public/sw.js"],
-    languageOptions: { globals: { ...globals.serviceworker } },
+    // Service-worker template: swCore.js is inlined in place of /*__CORE__*/
+    // and __PRECACHE__ is replaced with a JSON array at build time.
+    files: ["src/pwa/sw-template.js"],
+    languageOptions: {
+      sourceType: "script",
+      globals: {
+        ...globals.serviceworker,
+        __PRECACHE__: "readonly",
+        SHELL_PREFIX: "readonly",
+        RUNTIME_CACHE: "readonly",
+        routeFor: "readonly",
+        cacheable: "readonly",
+        cachesToDelete: "readonly",
+        trimList: "readonly",
+      },
+    },
+  },
+  {
+    files: ["src/pwa/pwaPlugin.js"],
+    languageOptions: { globals: { ...globals.node } },
   },
 ];

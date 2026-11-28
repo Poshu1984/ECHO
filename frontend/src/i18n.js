@@ -525,6 +525,35 @@ Object.assign(dict.es, {
   authOffline: "El servicio de inicio de sesión no responde. Inténtalo de nuevo en un momento.",
 });
 
+// Offline notices (PWA). Kept together so every UI language gets both keys.
+const OFFLINE = {
+  zh: {
+    offlineBanner: "目前離線。已開啟的畫面與收藏可以繼續看；AI 對話、雲端語音與新題目需要連線。",
+    offlineLogin: "目前離線，連上網路後才能登入或註冊。",
+  },
+  en: {
+    offlineBanner: "You're offline. Open screens and saved items still work; AI chat, cloud voices and new questions need a connection.",
+    offlineLogin: "You're offline. Connect to the internet to sign in or create an account.",
+  },
+  ja: {
+    offlineBanner: "オフラインです。開いている画面と保存した項目は使えます。AI 会話・クラウド音声・新しい問題には接続が必要です。",
+    offlineLogin: "オフラインです。ログインや登録にはインターネット接続が必要です。",
+  },
+  ko: {
+    offlineBanner: "오프라인 상태입니다. 열린 화면과 저장한 항목은 볼 수 있지만, AI 대화·클라우드 음성·새 문제는 연결이 필요합니다.",
+    offlineLogin: "오프라인 상태입니다. 로그인이나 가입은 인터넷에 연결한 뒤 할 수 있습니다.",
+  },
+  fr: {
+    offlineBanner: "Vous êtes hors ligne. Les écrans ouverts et les favoris restent disponibles ; le chat IA, les voix en ligne et les nouvelles questions nécessitent une connexion.",
+    offlineLogin: "Vous êtes hors ligne. Connectez-vous à Internet pour vous identifier ou créer un compte.",
+  },
+  es: {
+    offlineBanner: "Sin conexión. Las pantallas abiertas y los guardados siguen disponibles; el chat con IA, las voces en línea y las preguntas nuevas necesitan conexión.",
+    offlineLogin: "Sin conexión. Conéctate a Internet para iniciar sesión o crear una cuenta.",
+  },
+};
+Object.keys(OFFLINE).forEach((id) => Object.assign(dict[id], OFFLINE[id]));
+
 export function t(ui, key) {
   return (dict[ui] && dict[ui][key]) || dict.zh[key] || key;
 }
