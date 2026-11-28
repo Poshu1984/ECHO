@@ -6,6 +6,13 @@
 export const SHELL_PREFIX = "echo-shell-";
 export const RUNTIME_CACHE = "echo-runtime-v1";
 export const RUNTIME_MAX_ENTRIES = 300;
+// Font slices get their own, larger cache so they never push out other files
+// (Chinese alone has ~100 slices per weight; a learner uses a fraction of them).
+export const FONT_CACHE = "echo-fonts-v1";
+export const FONT_MAX_ENTRIES = 1200;
+// Weak-signal guard: if the network has not answered a navigation within this
+// time and a cached shell exists, open the cached shell instead of a blank page.
+export const NAV_TIMEOUT_MS = 4000;
 
 // Decide how a GET request should be served. Returns one of:
 //   "bypass"        – let the browser handle it (no respondWith at all)
@@ -30,14 +37,28 @@ export function routeFor({ method, url, mode, origin, destination }) {
   return "stale-while-revalidate";
 }
 
-// Only keep responses that are safe to replay later.
-export function cacheable(response) {
-  return Boolean(response && response.ok && response.status === 200 && response.type === "basic");
+// Only keep responses that are safe to replay later. Sub-resources must never
+// be HTML: `serve -s` answers unknown paths (an old /assets hash, a missing
+// image) with index.html and a 200, which must not be stored under that URL.
+export function cacheable(response, { allowHtml = false } = {}) {
+  if (!(response && response.ok && response.status === 200 && response.type === "basic")) return false;
+  if (allowHtml) return true;
+  const type = (response.headers && response.headers.get && response.headers.get("Content-Type")) || "";
+  return !type.includes("text/html");
+}
+
+export function cacheNameFor(url) {
+  return /\.woff2?$/.test(new URL(url).pathname) ? FONT_CACHE : RUNTIME_CACHE;
+}
+
+export function maxEntriesFor(name) {
+  return name === FONT_CACHE ? FONT_MAX_ENTRIES : RUNTIME_MAX_ENTRIES;
 }
 
 // Caches written by the first ECHO service worker (before this file existed).
 export const LEGACY_CACHES = ["lingostep-v1"];
-const RUNTIME_PREFIX = "echo-runtime-";
+const RUNTIME_PREFIXES = ["echo-runtime-", "echo-fonts-"];
+const KEEP = [RUNTIME_CACHE, FONT_CACHE];
 
 // Old shell caches are dropped on activate; the runtime cache (hashed fonts
 // and lazily loaded chunks) survives updates because its keys never collide.
@@ -45,7 +66,7 @@ const RUNTIME_PREFIX = "echo-runtime-";
 export function cachesToDelete(keys, currentShell) {
   return keys.filter((k) =>
     (k.startsWith(SHELL_PREFIX) && k !== currentShell)
-    || (k.startsWith(RUNTIME_PREFIX) && k !== RUNTIME_CACHE)
+    || (RUNTIME_PREFIXES.some((p) => k.startsWith(p)) && !KEEP.includes(k))
     || LEGACY_CACHES.includes(k));
 }
 

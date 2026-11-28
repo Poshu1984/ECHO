@@ -196,6 +196,8 @@ export default function App() {
       setUser(d.user);
     } catch (error) {
       const down = !error.status || error.status >= 500;
+      // The offline notice above the form already explains this case.
+      if (down && !navigator.onLine) return;
       setAuthErr(tr(down ? "authOffline" : "authFail"));
     }
   }
@@ -429,7 +431,7 @@ export default function App() {
         await playTokens(`chat-${next.length}`, p.reply, tm.tokens, 0, null);
       } catch { /* TTS must not look like a chat outage */ }
     } catch {
-      setErr(tr("chatFail"));
+      setErr(tr(online ? "chatFail" : "offlineAction"));
       busyRef.current = false;
       setBusy(false);
     }
@@ -487,7 +489,7 @@ export default function App() {
       await playPassageFrom(0, null, packed);
     } catch {
       const packed = openPassage(fallbackPassage(lang.code));
-      setErr(tr("genFallback"));
+      setErr(tr(online ? "genFallback" : "offlineFallback"));
       try { await playPassageFrom(0, null, packed); } catch { /* ignore */ }
     } finally {
       setBusy(false);
@@ -563,7 +565,7 @@ export default function App() {
       const g = greetOf(lang.code);
       const tokens = beatsOf(g.text, lang.code);
       setMsgs([{ role: "ai", text: g.text, native: g.zh, tokens }]);
-      setErr(tr("genFallback"));
+      setErr(tr(online ? "genFallback" : "offlineFallback"));
       busyRef.current = false;
       setBusy(false);
       try { await playTokens("chat-0", g.text, tokens, 0, null); } catch { /* ignore */ }
@@ -692,7 +694,7 @@ export default function App() {
   function noteLlmFallback(err, manual) {
     if (!manual) return;
     if (err?.code === "LLM_SKIP" || err?.status === 429) return;
-    setErr(tr("genFallback"));
+    setErr(tr(online ? "genFallback" : "offlineFallback"));
   }
 
   function resetDrill() {
@@ -897,7 +899,7 @@ export default function App() {
       if (speak?.text) await playLine(speak.id, speak.text, speak.code);
     } catch {
       setTranslateItem(null);
-      setErr(tr("lookupFail"));
+      setErr(tr(online ? "lookupFail" : "offlineLookup"));
     } finally {
       setBusy(false);
     }

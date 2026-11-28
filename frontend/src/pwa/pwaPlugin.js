@@ -43,9 +43,22 @@ export function buildPrecache(bundleFiles, publicFiles) {
   return ["/", ...shell, ...publicFiles.filter((f) => f !== "/")];
 }
 
-export function versionFor(precache, indexHtml = "") {
-  return createHash("sha256").update(precache.join("\n")).update(indexHtml).digest("hex").slice(0, 12);
+// `contents` are the bytes of the public files: replacing an image or the
+// manifest under the same name must still roll out a new shell.
+export function versionFor(precache, indexHtml = "", contents = []) {
+  const hash = createHash("sha256").update(precache.join("\n")).update(indexHtml);
+  for (const c of contents) hash.update(c);
+  return hash.digest("hex").slice(0, 12);
 }
+
+// SIL OFL 1.1 asks that redistributed fonts travel with their licence text.
+export function fontLicenses(nodeModules, families) {
+  return families.map((name) => {
+    const text = readFileSync(join(nodeModules, "@fontsource", name, "LICENSE"), "utf8");
+    return `==== @fontsource/${name} ====\n${text.trim()}\n`;
+  }).join("\n");
+}
+export const FONT_FAMILIES = ["lilita-one", "manrope", "noto-sans-tc", "noto-sans-jp", "noto-sans-kr"];
 
 export function coreSource(src) {
   return src.replace(/^export\s+/gm, "");
@@ -78,23 +91,32 @@ export function woff2Only() {
 
 export default function pwaPlugin() {
   let publicDir = "";
+  let root = "";
   return {
     name: "echo-pwa-sw",
     apply: "build",
     enforce: "post",
     configResolved(config) {
       publicDir = config.publicDir;
+      root = config.root;
     },
     generateBundle(_options, bundle) {
       const files = Object.keys(bundle);
       const index = bundle["index.html"];
       const html = index && index.type === "asset" ? String(index.source) : "";
-      const precache = buildPrecache(files, listPublic(publicDir));
+      const publicFiles = listPublic(publicDir);
+      const precache = buildPrecache(files, publicFiles);
+      const contents = publicFiles.map((f) => readFileSync(join(publicDir, f.slice(1))));
       const source = renderSw({
         template: readFileSync(join(here, "sw-template.js"), "utf8"),
         core: readFileSync(join(here, "swCore.js"), "utf8"),
         precache,
-        version: versionFor(precache, html),
+        version: versionFor(precache, html, contents),
+      });
+      this.emitFile({
+        type: "asset",
+        fileName: "licenses/fonts.txt",
+        source: fontLicenses(join(root, "node_modules"), FONT_FAMILIES),
       });
       this.emitFile({ type: "asset", fileName: "sw.js", source });
     },

@@ -34,6 +34,12 @@ test("routeFor: hashed build files are cache-first, other static files stale-whi
   assert.equal(r("/brand/x.png?v=2"), "bypass");
 });
 
+test("cacheable: sub-resources never store an HTML fallback page", () => {
+  const html = { ok: true, status: 200, type: "basic", headers: { get: () => "text/html; charset=utf-8" } };
+  assert.equal(cacheable(html), false);
+  assert.equal(cacheable(html, { allowHtml: true }), true);
+});
+
 test("cacheable: only full same-origin 200 responses", () => {
   assert.equal(cacheable({ ok: true, status: 200, type: "basic" }), true);
   assert.equal(cacheable({ ok: true, status: 206, type: "basic" }), false);
@@ -77,6 +83,14 @@ test("versionFor: changes whenever the file list or index.html changes", () => {
   assert.equal(a, versionFor(["/", "/assets/a.js"], "<html>"));
   assert.notEqual(a, versionFor(["/", "/assets/b.js"], "<html>"));
   assert.notEqual(a, versionFor(["/", "/assets/a.js"], "<html >"));
+  assert.notEqual(versionFor(["/m.png"], "", [Buffer.from("old")]), versionFor(["/m.png"], "", [Buffer.from("new")]), "same name, new image");
+});
+
+test("fontLicenses: bundles the OFL text of every self-hosted family", async () => {
+  const { fontLicenses, FONT_FAMILIES } = await import("./pwa/pwaPlugin.js");
+  const text = fontLicenses(new URL("../node_modules", import.meta.url).pathname, FONT_FAMILIES);
+  for (const f of FONT_FAMILIES) assert.match(text, new RegExp(`@fontsource/${f}`));
+  assert.match(text, /SIL OPEN FONT LICENSE/i);
 });
 
 test("coreSource strips exports so the core can be inlined into a classic script", () => {
@@ -92,7 +106,7 @@ function fakeResponse(body, { status = 200, type = "basic", contentType = "text/
   };
 }
 
-function loadSw({ precache = ["/", "/assets/app.js"], network }) {
+function loadSw({ precache = ["/", "/assets/app.js"], network, timers = { setTimeout, clearTimeout } }) {
   const template = readFileSync(new URL("./pwa/sw-template.js", import.meta.url), "utf8");
   const core = readFileSync(new URL("./pwa/swCore.js", import.meta.url), "utf8");
   const src = renderSw({ template, core, precache, version: "test1" });
@@ -131,14 +145,17 @@ function loadSw({ precache = ["/", "/assets/app.js"], network }) {
     Request: class { constructor(url) { this.url = new URL(url, ORIGIN).href; } },
     Response: class { constructor(body, init) { Object.assign(this, fakeResponse(body, { status: init.status })); } },
     URL,
+    ...timers,
   };
   vm.runInNewContext(src, ctx);
   const fire = async (type, extra = {}) => {
     let responded; const waits = [];
     const ev = { ...extra, waitUntil: (p) => waits.push(p), respondWith: (p) => { responded = p; } };
     listeners[type](ev);
+    // A fetch answer must not wait for background cache writes.
+    if (responded) return await responded;
     await Promise.all(waits);
-    return responded ? await responded : undefined;
+    return undefined;
   };
   const request = (path, mode = "no-cors", method = "GET") => ({ url: `${ORIGIN}${path}`, mode, method, destination: mode === "navigate" ? "document" : "" });
   return { store, fire, request };
@@ -186,6 +203,35 @@ test("service worker: a non-HTML navigation never replaces the cached shell", as
   assert.equal(sw.store.get("echo-shell-test1").get(`${ORIGIN}/`).body, `net:${ORIGIN}/`);
 });
 
+test("service worker: a stalled network falls back to the cached shell instead of a blank page", async () => {
+  let stalled = false;
+  const network = (u) => (stalled ? new Promise(() => {}) : Promise.resolve(fakeResponse(`net:${u}`)));
+  const sw = loadSw({ network, timers: { setTimeout: (fn) => { fn(); return 0; }, clearTimeout: () => {} } });
+  await sw.fire("install");
+  stalled = true;
+  const page = await sw.fire("fetch", { request: sw.request("/", "navigate") }).catch((e) => e);
+  assert.equal(page.body, `net:${ORIGIN}/`);
+});
+
+test("service worker: an HTML fallback served for a missing asset is not cached under that URL", async () => {
+  const sw = loadSw({ precache: [], network: async (u) => fakeResponse(`index-for:${u}`, { contentType: "text/html" }) });
+  await sw.fire("fetch", { request: sw.request("/assets/index-OLDHASH.js") });
+  await sw.fire("fetch", { request: sw.request("/brand/missing.png") });
+  await new Promise((res) => setTimeout(res, 0));
+  for (const m of sw.store.values()) assert.equal(m.size, 0);
+});
+
+test("service worker: precached files are refreshed in the shell cache, not duplicated", async () => {
+  let n = 0;
+  const sw = loadSw({ precache: ["/manifest.webmanifest"], network: async (u) => fakeResponse(`v${++n}:${u}`, { contentType: "application/json" }) });
+  await sw.fire("install");
+  const first = await sw.fire("fetch", { request: sw.request("/manifest.webmanifest") });
+  assert.equal(first.body, `v1:${ORIGIN}/manifest.webmanifest`, "served from cache immediately");
+  await new Promise((res) => setTimeout(res, 0));
+  assert.equal(sw.store.get("echo-shell-test1").get(`${ORIGIN}/manifest.webmanifest`).body, `v2:${ORIGIN}/manifest.webmanifest`);
+  assert.equal(sw.store.get(RUNTIME_CACHE), undefined);
+});
+
 test("service worker: activate removes the old shell and the legacy cache but keeps fonts", async () => {
   const sw = loadSw({ network: async (u) => fakeResponse(u) });
   sw.store.set("echo-shell-old", new Map());
@@ -214,6 +260,7 @@ test("service worker: fonts fetched once are served from the runtime cache after
   const again = await sw.fire("fetch", { request: sw.request(font) });
   assert.equal(again.body, `font:${ORIGIN}${font}`);
   assert.equal(calls, 1);
+  assert.ok(sw.store.get("echo-fonts-v1").has(`${ORIGIN}${font}`), "fonts live in their own cache");
 });
 
 // ---------- network errors & session ----------
@@ -260,7 +307,7 @@ test("index.html no longer loads anything from Google Fonts", () => {
 test("every UI language has the offline notices", async () => {
   const { t, UI_LANGS } = await import("./i18n.js");
   for (const { id } of UI_LANGS) {
-    for (const key of ["offlineBanner", "offlineLogin"]) {
+    for (const key of ["offlineBanner", "offlineLogin", "offlineAction", "offlineFallback", "offlineLookup"]) {
       const v = t(id, key);
       assert.ok(v && v !== key, `${id}.${key}`);
       if (id !== "zh") assert.notEqual(v, t("zh", key), `${id}.${key} is translated`);
