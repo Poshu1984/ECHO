@@ -213,6 +213,15 @@ test("service worker: a stalled network falls back to the cached shell instead o
   assert.equal(page.body, `net:${ORIGIN}/`);
 });
 
+test("service worker: a 5xx page during a deploy restart opens the cached app instead", async () => {
+  let down = false;
+  const sw = loadSw({ network: async (u) => (down ? fakeResponse("502 Bad Gateway", { status: 502 }) : fakeResponse(`net:${u}`)) });
+  await sw.fire("install");
+  down = true;
+  const page = await sw.fire("fetch", { request: sw.request("/", "navigate") });
+  assert.equal(page.body, `net:${ORIGIN}/`);
+});
+
 test("service worker: an HTML fallback served for a missing asset is not cached under that URL", async () => {
   const sw = loadSw({ precache: [], network: async (u) => fakeResponse(`index-for:${u}`, { contentType: "text/html" }) });
   await sw.fire("fetch", { request: sw.request("/assets/index-OLDHASH.js") });

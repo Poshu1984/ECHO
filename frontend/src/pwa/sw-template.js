@@ -66,7 +66,9 @@ async function networkFirst(request, track) {
   let timer;
   const slow = new Promise((resolve) => { timer = setTimeout(() => resolve(shell), NAV_TIMEOUT_MS); });
   try {
-    return await Promise.race([network, slow]);
+    const response = await Promise.race([network, slow]);
+    // A restarting deploy answers with the platform's 5xx page: open the app instead.
+    return response.status >= 500 ? shell : response;
   } catch {
     return shell;
   } finally {
