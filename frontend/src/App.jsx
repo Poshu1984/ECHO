@@ -15,7 +15,7 @@ import {
 import { BeatLine, LearnLangContext, useBeatAudio } from "./karaoke.jsx";
 import { StoryStage } from "./storyStage.jsx";
 import { VoiceLab } from "./VoiceLab.jsx";
-import { chirpVoiceFor } from "./voiceLab.js";
+import { chirpVoiceFor, sampleRequest } from "./voiceLab.js";
 import { segmentsFor, timesFromParts } from "./audioParts.js";
 import { partnerFor } from "./storyDirector.js";
 import { inferScene } from "./story.js";
@@ -227,7 +227,7 @@ export default function App() {
       const done = () => resolve(Number.isFinite(audio.duration) ? audio.duration : 0);
       audio.addEventListener("loadedmetadata", done, { once: true });
       audio.addEventListener("error", done, { once: true });
-      setTimeout(done, 2500);
+      setTimeout(done, 400);
     });
   }
 
@@ -288,8 +288,15 @@ export default function App() {
           setTrackId(id);
           return true;
         } catch (chirpErr) {
-          if (chirpErr.status === 429) throw chirpErr;
-          data = null;
+          if (chirpErr.code === "QUOTA_EXCEEDED") throw chirpErr;
+          // Keep the same Chirp voice if the whole passage still works in one call.
+          if (playSeq.current !== seq) return false;
+          try {
+            data = await api.synthesize(sampleRequest(text, chirpName, speech, speakRate));
+          } catch (wholeErr) {
+            if (wholeErr.code === "QUOTA_EXCEEDED") throw wholeErr;
+            data = null;
+          }
         }
         if (playSeq.current !== seq) return false;
       }

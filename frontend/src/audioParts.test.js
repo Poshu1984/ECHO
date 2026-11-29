@@ -91,3 +91,20 @@ describe("mp3Body", () => {
     assert.equal(mp3Body(junk).length, 3);
   });
 });
+
+describe("mp3Duration", () => {
+  // MPEG-2 Layer III, 32 kbps, 24 kHz: 96-byte frames of 576 samples (24 ms).
+  function frames(n) {
+    const out = new Uint8Array(96 * n);
+    for (let i = 0; i < n; i += 1) out.set([0xff, 0xf3, 0x44, 0xc4], i * 96);
+    return out;
+  }
+  it("counts frames exactly, without decoding", async () => {
+    const { mp3Duration } = await import("./tts.js");
+    assert.ok(Math.abs(mp3Duration(frames(50)) - 1.2) < 1e-9);
+  });
+  it("returns 0 for bytes that are not MP3 frames, so the caller can fall back", async () => {
+    const { mp3Duration } = await import("./tts.js");
+    assert.equal(mp3Duration(new Uint8Array([1, 2, 3, 4, 5])), 0);
+  });
+});

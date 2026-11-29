@@ -9,7 +9,7 @@ let mock;
 let mockBase;
 let api;
 let call;
-const seen = { tts: [], claude: 0, gemini: 0 };
+const seen = { tts: [], claude: 0, gemini: 0, inflight: 0, peak: 0 };
 
 function readBody(req) {
   return new Promise((resolve) => {
@@ -26,7 +26,20 @@ before(async () => {
     const body = await readBody(req);
     if (req.url.startsWith("/v1/text:synthesize")) {
       seen.tts.push({ at: Date.now(), text: body.input?.text });
+      seen.inflight += 1;
+      seen.peak = Math.max(seen.peak, seen.inflight);
       await new Promise((r) => setTimeout(r, 300));
+      seen.inflight -= 1;
+      if (body.input?.text?.startsWith("FAIL")) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: { message: "bad input" } }));
+        return;
+      }
+      if (body.input?.text?.startsWith("BUSY")) {
+        res.writeHead(429, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: { message: "rate limited" } }));
+        return;
+      }
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ audioContent: Buffer.from(`mp3:${body.input?.text}`).toString("base64") }));
       return;
@@ -122,6 +135,31 @@ describe("POST /api/tts/synthesize-parts", () => {
       assert.equal(res.status, 400, JSON.stringify(body).slice(0, 80));
     }
     assert.equal(seen.tts.length, 0);
+  });
+
+  it("charges quota when any sentence was synthesized, even if another one failed", async () => {
+    const token = await learner("parts-partial");
+    const res = await call("POST", "/api/tts/synthesize-parts", { token, body: { parts: ["Paid sentence one.", "FAIL this one."], voice } });
+    assert.equal(res.status, 400);
+    const me = await call("GET", "/api/auth/me", { token });
+    assert.equal(me.data.user.quota.ttsUsed, 1, "the successful sentence was paid for, so it counts");
+  });
+
+  it("reports Google's own rate limit as busy, not as the learner's quota", async () => {
+    const token = await learner("parts-busy");
+    const res = await call("POST", "/api/tts/synthesize-parts", { token, body: { parts: ["BUSY now."], voice } });
+    assert.equal(res.status, 503);
+    assert.equal(res.data.error, "TTS_BUSY");
+  });
+
+  it("sends at most 6 sentences to Google at once", async () => {
+    const token = await learner("parts-burst", "pro");
+    seen.peak = 0;
+    const parts = Array.from({ length: 12 }, (_, i) => `Burst sentence number ${i}.`);
+    const res = await call("POST", "/api/tts/synthesize-parts", { token, body: { parts, voice } });
+    assert.equal(res.status, 200);
+    assert.equal(res.data.parts.length, 12);
+    assert.ok(seen.peak <= 6, `peak ${seen.peak}`);
   });
 
   it("requires sign-in and respects the plan quota", async () => {

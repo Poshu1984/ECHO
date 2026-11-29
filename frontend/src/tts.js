@@ -243,12 +243,37 @@ export function mp3Body(bytes) {
   return bytes.subarray(at);
 }
 
+// Exact length of an MP3 body by counting its frames (Google returns CBR
+// Layer III). Matches the joined track exactly, needs no decoding and works
+// on iOS without a user gesture. Returns 0 if the bytes are not MP3 frames.
+export function mp3Duration(bytes) {
+  let at = 0;
+  let seconds = 0;
+  let frames = 0;
+  while (at + 4 <= bytes.length) {
+    if (bytes[at] !== 0xff || (bytes[at + 1] & 0xe0) !== 0xe0) break;
+    const version = (bytes[at + 1] >> 3) & 0x03;
+    const layer = (bytes[at + 1] >> 1) & 0x03;
+    if (layer !== 1 || version === 1) break;
+    const kbps = MP3_BITRATES[version === 3 ? 1 : 2][(bytes[at + 2] >> 4) & 0x0f];
+    const rate = (MP3_RATES[version] || [])[(bytes[at + 2] >> 2) & 0x03];
+    if (!kbps || !rate) break;
+    const padding = (bytes[at + 2] >> 1) & 0x01;
+    const samples = version === 3 ? 1152 : 576;
+    const frameLen = Math.floor(((version === 3 ? 144 : 72) * kbps * 1000) / rate) + padding;
+    seconds += samples / rate;
+    frames += 1;
+    at += frameLen;
+  }
+  return frames ? seconds : 0;
+}
+
 // Joins per-sentence MP3 clips into one playable track and measures each
 // clip, so the caller can time every sentence inside its own clip.
 export async function joinCloudParts(base64Parts) {
   const raw = base64Parts.map(base64Bytes);
-  const durations = await Promise.all(raw.map(clipDuration));
   const clips = raw.map(mp3Body);
+  const durations = await Promise.all(clips.map((c, i) => mp3Duration(c) || clipDuration(raw[i])));
   const total = clips.reduce((n, c) => n + c.length, 0);
   const joined = new Uint8Array(total);
   let at = 0;

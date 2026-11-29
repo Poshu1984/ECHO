@@ -13,6 +13,13 @@ export const PARTS_MAX_CHARS = 5000;
 const VOICE_NAME = /^[a-z]{2,3}-[A-Z]{2}-(Chirp3-HD|Neural2|Wavenet|Standard)-[A-Za-z0-9]+$/;
 const partCache = new Map();
 const PART_CACHE_MAX = 400;
+// Memory guard: cap the cache by size as well as by count.
+const PART_CACHE_MAX_BYTES = 50 * 1024 * 1024;
+let partCacheBytes = 0;
+// At most this many sentences are sent to Google at the same time, so one
+// tap never bursts past Google's per-minute request limit.
+export const PARTS_CONCURRENCY = 6;
+const GOOGLE_TIMEOUT_MS = Number(process.env.TTS_TIMEOUT_MS) || 15000;
 
 function cacheGet(key) {
   const hit = partCache.get(key);
@@ -23,8 +30,28 @@ function cacheGet(key) {
 }
 
 function cacheSet(key, value) {
+  if (partCache.has(key)) partCacheBytes -= partCache.get(key).length;
   partCache.set(key, value);
-  while (partCache.size > PART_CACHE_MAX) partCache.delete(partCache.keys().next().value);
+  partCacheBytes += value.length;
+  while (partCache.size > PART_CACHE_MAX || partCacheBytes > PART_CACHE_MAX_BYTES) {
+    const oldest = partCache.keys().next().value;
+    partCacheBytes -= partCache.get(oldest).length;
+    partCache.delete(oldest);
+  }
+}
+
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next;
+      next += 1;
+      out[i] = await fn(items[i], i);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
 }
 
 function apiKey() {
@@ -47,11 +74,23 @@ function requireApiKey(res) {
 async function postGoogle(base, key, googleBody) {
   const url = new URL(`${base}/text:synthesize`);
   url.searchParams.set("key", key);
-  return fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(googleBody),
-  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), GOOGLE_TIMEOUT_MS);
+  try {
+    return await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(googleBody),
+      signal: ctrl.signal,
+    });
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      return new Response(JSON.stringify({ error: "TTS_TIMEOUT" }), { status: 504 });
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function readJsonResponse(googleRes) {
@@ -220,7 +259,8 @@ router.post("/synthesize-parts", async (req, res) => {
     }
     const started = Date.now();
     let cached = 0;
-    const results = await Promise.all(parts.map(async (text) => {
+    let synthesized = 0;
+    const results = await mapLimit(parts, PARTS_CONCURRENCY, async (text) => {
       const cacheKey = `${name}|${rate}|${text}`;
       const hit = cacheGet(cacheKey);
       if (hit) {
@@ -235,17 +275,17 @@ router.post("/synthesize-parts", async (req, res) => {
       const parsed = await readJsonResponse(googleRes);
       if (parsed.status === 200 && parsed.body?.audioContent) {
         cacheSet(cacheKey, parsed.body.audioContent);
+        synthesized += 1;
         return { status: 200, audioContent: parsed.body.audioContent };
       }
+      // Google's own rate limit is not the learner's quota: report it as busy.
+      if (parsed.status === 429) return { status: 503, error: { error: "TTS_BUSY" } };
       return { status: parsed.status || 502, error: parsed.body };
-    }));
+    });
     const failed = results.find((r) => r.status !== 200);
     console.log(`[tts] parts=${parts.length} cached=${cached} voice=${name} ms=${Date.now() - started} status=${failed ? failed.status : 200}`);
-    if (failed) {
-      res.status(failed.status).json(failed.error || { error: "TTS_FAILED" });
-      return;
-    }
-    if (cached < parts.length) {
+    // Any sentence we paid Google for counts, even if another one failed.
+    if (synthesized > 0) {
       try {
         consumeQuota(req.auth.sub, "tts");
       } catch (error) {
@@ -255,6 +295,10 @@ router.post("/synthesize-parts", async (req, res) => {
         }
         throw error;
       }
+    }
+    if (failed) {
+      res.status(failed.status).json(failed.error || { error: "TTS_FAILED" });
+      return;
     }
     res.json({ parts: results.map((r) => ({ audioContent: r.audioContent })) });
   } catch (error) {
