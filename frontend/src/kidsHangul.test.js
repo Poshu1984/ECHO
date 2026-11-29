@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { HANGUL_LOOKALIKES, HANGUL_ROWS, HANGUL_TIPS } from "./kidsHangul.js";
 import { COURSES, COURSE_PICK_KEY, courseById, itemByChar, loadCoursePick, lookalikesIn, saveCoursePick } from "./kidsCourses.js";
 import { buildQuiz, isUnlocked, learnedPool, optionsFor, reviewPicks } from "./kidsQuiz.js";
-import { KIDS_KEY, loadProgress, recordRound, sanitizeProgress, saveProgress, clearProgress } from "./kidsProgress.js";
+import { KIDS_KEY, clearAllKids, loadProgress, recordRound, sanitizeProgress, saveProgress, clearProgress } from "./kidsProgress.js";
 import { audioPlan, fileFor, pickVoice } from "./kidsVoice.js";
 import { startRound } from "./kidsQuiz.js";
 import { t } from "./i18n.js";
@@ -43,13 +43,13 @@ const RR_VOWEL = { "ㅏ": "a", "ㅑ": "ya", "ㅓ": "eo", "ㅕ": "yeo", "ㅗ": "o
 describe("kids hangul curriculum", () => {
   const all = KO.all;
 
-  it("teaches the 10 basic vowels first, then 14 basic and 5 tense consonants", () => {
+  it("teaches the 10 basic vowels first, then 14 basic consonants in 가나다 order and 5 tense ones", () => {
     assert.deepEqual(HANGUL_ROWS.map((r) => r.id), ["v1", "v2", "c1", "c2", "c3", "c4"]);
     const vowels = HANGUL_ROWS.slice(0, 2).flatMap((r) => r.kana.map((k) => k.jamo[1]));
     assert.deepEqual(vowels, [..."ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣ"], "vowels in 아야어여 chart order");
     for (const row of HANGUL_ROWS.slice(0, 2)) for (const k of row.kana) assert.equal(k.jamo[0], "ㅇ", `${k.k} uses the silent ㅇ`);
     const consonants = HANGUL_ROWS.slice(2).flatMap((r) => r.kana.map((k) => k.jamo[0]));
-    assert.deepEqual(consonants, [..."ㄱㄴㄷㄹㅁㅂㅅㅈㅎㅊㅋㅌㅍㄲㄸㅃㅆㅉ"], "가나다 order; ㅇ already met in the vowel rows");
+    assert.deepEqual(consonants, [..."ㄱㄴㄷㄹㅁㅂㅅㅈㅊㅋㅌㅍㅎㄲㄸㅃㅆㅉ"], "가나다 order; ㅇ already met in the vowel rows");
     for (const row of HANGUL_ROWS.slice(2)) for (const k of row.kana) assert.equal(k.jamo[1], "ㅏ", `${k.k} pairs the consonant with ㅏ`);
     assert.equal(all.length, 28);
     assert.equal(new Set(all.map((k) => k.k)).size, 28);
@@ -60,6 +60,16 @@ describe("kids hangul curriculum", () => {
       assert.equal(compose(k.jamo[0], k.jamo[1]), k.k, `${k.k} = ${k.jamo.join("+")}`);
       assert.equal(k.r, RR_INITIAL[k.jamo[0]] + RR_VOWEL[k.jamo[1]], `${k.k} romanized`);
     }
+  });
+
+  it("uses concrete, picturable words for the trickiest syllables", () => {
+    assert.equal(itemByChar(KO, "차").zh, "車子", "차 is 'car' to a child, not tea");
+    assert.equal(itemByChar(KO, "싸").pic, "🍱");
+  });
+
+  it("plain-consonant tips do not tell Mandarin speakers to use unaspirated ㄍ/ㄉ/ㄅ", () => {
+    for (const k of ["가", "다", "바", "자"]) assert.match(HANGUL_TIPS[k].zh, /帶一點點氣/, k);
+    for (const k of ["까", "따", "빠", "짜"]) assert.match(HANGUL_TIPS[k].zh, /完全不送氣/, k);
   });
 
   it("every picture word contains its syllable where the screen highlights it", () => {
@@ -100,6 +110,11 @@ describe("kids courses", () => {
     assert.equal(store.map.get(COURSE_PICK_KEY), "ko-hangul");
     store.setItem(COURSE_PICK_KEY, "evil");
     assert.equal(loadCoursePick(store), "ja-hiragana");
+    for (const bad of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      store.setItem(COURSE_PICK_KEY, bad);
+      assert.equal(loadCoursePick(store), "ja-hiragana", bad);
+      assert.equal(courseById(bad).id, "ja-hiragana", bad);
+    }
   });
 });
 
@@ -155,6 +170,10 @@ describe("kids hangul progress (device only)", () => {
     clearProgress(store, KO);
     assert.equal(store.getItem(KO.storageKey), null);
     assert.ok(store.getItem(KIDS_KEY), "clearing Korean keeps hiragana");
+    saveProgress(next, store, KO);
+    saveCoursePick("ko-hangul", store);
+    clearAllKids(store);
+    assert.equal(store.map.size, 0, "clear all leaves nothing behind");
   });
 });
 
@@ -178,7 +197,7 @@ describe("kids hangul audio (no server TTS)", () => {
 
 describe("kids hangul UI text", () => {
   it("has Chinese and English labels for the Korean course", () => {
-    for (const key of Object.values(KO.text).concat(Object.values(JA.text), ["kidsCoursePick", "kidsJamo"])) {
+    for (const key of Object.values(KO.text).concat(Object.values(JA.text), ["kidsCoursePick", "kidsJamo", "kidsSilent", "kidsClearAll", "kidsClearAllConfirm", "kidsBandPerCourse", "kidsCrash", "kidsCrashExit"])) {
       assert.notEqual(t("zh", key), key, `zh ${key}`);
       assert.notEqual(t("en", key), key, `en ${key}`);
       assert.notEqual(t("en", key), t("zh", key), `en ${key} translated`);

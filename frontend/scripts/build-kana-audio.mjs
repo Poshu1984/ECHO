@@ -25,7 +25,10 @@ const DEFAULT_VOICES = {
 };
 
 const key = process.env.GOOGLE_TTS_API_KEY || "";
-const voices = [process.env.KANA_VOICE, ...(DEFAULT_VOICES[course.lang] || [])].filter(Boolean);
+// KANA_VOICE only applies when it is a voice for this course's language.
+const custom = (process.env.KANA_VOICE || "").startsWith(`${course.speechLang}-`) ? process.env.KANA_VOICE : "";
+if (process.env.KANA_VOICE && !custom) console.warn(`KANA_VOICE is not a ${course.speechLang} voice; using the default voices.`);
+const voices = [custom, ...(DEFAULT_VOICES[course.lang] || [])].filter(Boolean);
 const out = new URL(`../public${course.audioBase}`, import.meta.url);
 
 if (!key) {

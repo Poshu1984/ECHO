@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { Component, useEffect, useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { MASCOTS } from "./brandMascots.js";
-import { COURSES, COURSE_IDS, courseById, itemByChar, loadCoursePick, rowOf, saveCoursePick } from "./kidsCourses.js";
+import { COURSES, COURSE_IDS, courseById, isCourseId, itemByChar, loadCoursePick, rowOf, saveCoursePick } from "./kidsCourses.js";
 import { answer, bandOf, buildQuiz, currentOf, isUnlocked, startRound, starsFor } from "./kidsQuiz.js";
-import { clearProgress, loadProgress, recordRound, saveProgress, totalStars, withBand } from "./kidsProgress.js";
+import { clearAllKids, clearProgress, loadProgress, recordRound, saveProgress, totalStars, withBand } from "./kidsProgress.js";
 import { chime, hasRecordings, hasVoice, sayIn, sayZh, stopKidsVoice } from "./kidsVoice.js";
 
 const HOLD_MS = 2000;
@@ -129,7 +129,43 @@ function HoldButton({ label, hint, onDone }) {
   );
 }
 
-export default function KidsMode({ ui, onExit }) {
+// If anything in kids mode ever crashes, show a way back instead of a blank
+// screen (kids mode reopens on reload, so a blank screen would stick).
+class KidsBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { broken: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { broken: true };
+  }
+
+  render() {
+    if (!this.state.broken) return this.props.children;
+    const kt = this.props.kt;
+    return (
+      <div className="kids-shell" data-screen="error">
+        <main className="kids-main kids-center">
+          <KidsMascot look="focus" size={120} />
+          <p className="kids-h2" role="alert">{kt("kidsCrash")}</p>
+          <button type="button" className="kids-go" onClick={() => { stopKidsVoice(); this.props.onExit(); }}>{kt("kidsCrashExit")}</button>
+        </main>
+      </div>
+    );
+  }
+}
+
+export default function KidsModeSafe(props) {
+  const lang = props.ui === "zh" ? "zh" : "en";
+  return (
+    <KidsBoundary kt={(k) => t(lang, k)} onExit={props.onExit}>
+      <KidsMode {...props} />
+    </KidsBoundary>
+  );
+}
+
+function KidsMode({ ui, onExit }) {
   const lang = ui === "zh" ? "zh" : "en";
   const kt = (k) => t(lang, k);
   const [courseId, setCourseId] = useState(loadCoursePick);
@@ -199,13 +235,15 @@ export default function KidsMode({ ui, onExit }) {
   // Switch letter course. Each course keeps its own stars; the age group
   // carries over so a grown-up is not asked twice.
   function switchCourse(id) {
-    if (id === courseId || !COURSES[id]) return;
+    if (id === courseId || !isCourseId(id)) return;
     stopKidsVoice();
     clearTimers();
     const next = courseById(id);
     const loaded = loadProgress(undefined, next);
+    const ready = loaded.band ? loaded : withBand(loaded, progress.band, next);
+    if (ready !== loaded) saveProgress(ready, undefined, next);
     skipSave.current = true;
-    setProgress(loaded.band ? loaded : withBand(loaded, progress.band, next));
+    setProgress(ready);
     setCourseId(id);
     saveCoursePick(id);
     setRowId(next.rows[0].id);
@@ -218,7 +256,7 @@ export default function KidsMode({ ui, onExit }) {
 
   function openRow(id) {
     if (!isUnlocked(id, progress, course)) {
-      setNote(kt("kidsLocked"));
+      setNote(kt(course.text.locked));
       setShakeRow(id);
       later(() => setShakeRow(""), 400);
       if (band.id === "little") sayZh(SAY_LOCKED);
@@ -372,8 +410,16 @@ export default function KidsMode({ ui, onExit }) {
             {kana.k}
           </button>
           {band.romaji && kana.jamo ? (
-            <p className="kids-jamo" lang={L} aria-label={`${kt("kidsJamo")}：${kana.jamo.join(" + ")}（${kana.r}）`}>
-              {kana.jamo.map((j, i) => <span key={i}>{i ? <span className="plus" aria-hidden="true">+</span> : null}<span className="part">{j}</span></span>)}
+            <p className="kids-jamo" lang={L} aria-label={`${kt("kidsJamo")}：${kana.jamo.join(" + ")}（${kana.r}）${kana.jamo[0] === "ㅇ" ? `，ㅇ ${kt("kidsSilent")}` : ""}`}>
+              {kana.jamo.map((j, i) => {
+                const silent = i === 0 && j === "ㅇ";
+                return (
+                  <span key={i} className="jamo-cell">
+                    {i ? <span className="plus" aria-hidden="true">+</span> : null}
+                    <span className={`part ${silent ? "silent" : ""}`}>{j}{silent ? <small lang={lang}>{kt("kidsSilent")}</small> : null}</span>
+                  </span>
+                );
+              })}
               <span className="kids-romaji kids-romaji-side" lang="en" title={kt(course.text.roman)}>{kana.r}</span>
             </p>
           ) : null}
@@ -473,7 +519,7 @@ export default function KidsMode({ ui, onExit }) {
         {gateView}
         <main className="kids-main kids-center">
           <KidsMascot look="celebrate" size={160} who={course.mascot} />
-          <h2 className="kids-h2" role="status">{kt("kidsRoundDone")}</h2>
+          <h2 className="kids-h2" role="status">{kt(course.text.done)}</h2>
           <Stars n={round ? starsFor(round) : stars} label={kt("kidsStars")} />
           <div className="kids-row-btns">
             <button type="button" className="kids-go ghost" onClick={goMap}>{kt("kidsBack")}</button>
@@ -500,6 +546,7 @@ export default function KidsMode({ ui, onExit }) {
             >
               <span className="kids-course-badge" lang={COURSES[id].lang} aria-hidden="true">{COURSES[id].badge}</span>
               <span className="kids-course-name">{kt(COURSES[id].text.name)}</span>
+              {id === courseId ? null : <span className="kids-course-stars" aria-hidden="true">★ {totalStars(loadProgress(undefined, COURSES[id]))}</span>}
             </button>
           ))}
         </div>
@@ -518,7 +565,7 @@ export default function KidsMode({ ui, onExit }) {
                   className={`kids-tile ${open ? "" : "locked"} ${stars ? "done" : ""} ${shakeRow === r.id ? "shake" : ""}`}
                   onClick={() => openRow(r.id)}
                   aria-disabled={!open}
-                  aria-label={`${r.label}${open ? "" : `（${kt("kidsLocked")}）`}`}
+                  aria-label={`${r.label}${open ? "" : `（${kt(course.text.locked)}）`}`}
                 >
                   <span lang={L} className="kids-tile-kana">{r.kana[0].k}</span>
                   <span lang={L} className="kids-tile-label">{r.label}</span>
@@ -550,8 +597,22 @@ export default function KidsMode({ ui, onExit }) {
                   setParentOpen(false);
                 }}
               >
-                {kt("kidsClear")}
+                {kt(course.text.clear)}
               </button>
+              <button
+                type="button"
+                className="kids-chip danger"
+                onClick={() => {
+                  if (typeof window !== "undefined" && !window.confirm(kt("kidsClearAllConfirm"))) return;
+                  clearAllKids();
+                  skipSave.current = true;
+                  setProgress(loadProgress(undefined, course));
+                  setParentOpen(false);
+                }}
+              >
+                {kt("kidsClearAll")}
+              </button>
+              <p className="kids-parent-small">{kt("kidsBandPerCourse")}</p>
             </div>
           ) : null}
         </section>

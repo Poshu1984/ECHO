@@ -3,7 +3,7 @@
 // Privacy by design: we store only which kana were practised and how many
 // stars each row earned. No name, age, voice, photo or free text, and nothing
 // is sent to the server. "Clear" removes it completely.
-import { COURSES, DEFAULT_COURSE } from "./kidsCourses.js";
+import { COURSE_PICK_KEY, COURSES, DEFAULT_COURSE } from "./kidsCourses.js";
 
 // Each course keeps its own entry; leaving the course out means hiragana.
 const HIRAGANA = COURSES[DEFAULT_COURSE];
@@ -64,6 +64,14 @@ export function saveProgress(progress, storage = globalThis.localStorage, course
 export function clearProgress(storage = globalThis.localStorage, course = HIRAGANA) {
   try { storage?.removeItem(course.storageKey); } catch { /* ignore */ }
   return emptyProgress();
+}
+
+// Grown-up "clear everything": every course's records and the last course.
+export function clearAllKids(storage = globalThis.localStorage) {
+  for (const course of Object.values(COURSES)) {
+    try { storage?.removeItem(course.storageKey); } catch { /* ignore */ }
+  }
+  try { storage?.removeItem(COURSE_PICK_KEY); } catch { /* ignore */ }
 }
 
 export function withBand(progress, band, course = HIRAGANA) {

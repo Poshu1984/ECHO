@@ -29,7 +29,7 @@ export const COURSES = {
     // を is "wo" so its file does not collide with お ("o").
     fileId: (item) => (item.k === "を" ? "wo" : item.r),
     voicePrefer: /Kyoko|O-ren|Otoya|Google 日本語|Nanami|Haruka|Ayumi/i,
-    text: { title: "kidsTitle", noVoice: "kidsNoVoice", noVoiceQuiz: "kidsNoVoiceQuiz", clearConfirm: "kidsClearConfirm", roman: "kidsRomaji", name: "kidsCourseJa" },
+    text: { title: "kidsTitle", noVoice: "kidsNoVoice", noVoiceQuiz: "kidsNoVoiceQuiz", clearConfirm: "kidsClearConfirm", roman: "kidsRomaji", name: "kidsCourseJa", done: "kidsRoundDone", locked: "kidsLocked", clear: "kidsClearJa" },
   }),
   "ko-hangul": withRows({
     id: "ko-hangul",
@@ -39,14 +39,15 @@ export const COURSES = {
     tips: HANGUL_TIPS,
     lookalikes: HANGUL_LOOKALIKES,
     storageKey: "echo-kids-ko-hangul-v1",
-    // No Korean partner character yet (see DECISIONS); Pip stands in.
-    mascot: "pip",
+    // No Korean partner character yet (see DECISIONS); the brand's main
+    // character Koto stands in (Pip is the English partner).
+    mascot: "koto",
     hello: "가나다",
     badge: "한",
     audioBase: "/kids/audio/ko/",
     fileId: hangulFileId,
     voicePrefer: /Yuna|Sora|Google 한국의|SunHi|InJoon|Heami/i,
-    text: { title: "kidsTitleKo", noVoice: "kidsNoVoiceKo", noVoiceQuiz: "kidsNoVoiceQuizKo", clearConfirm: "kidsClearConfirmKo", roman: "kidsRomanKo", name: "kidsCourseKo" },
+    text: { title: "kidsTitleKo", noVoice: "kidsNoVoiceKo", noVoiceQuiz: "kidsNoVoiceQuizKo", clearConfirm: "kidsClearConfirmKo", roman: "kidsRomanKo", name: "kidsCourseKo", done: "kidsRoundDoneKo", locked: "kidsLockedKo", clear: "kidsClearKo" },
   }),
 };
 
@@ -54,8 +55,14 @@ export const COURSE_IDS = Object.keys(COURSES);
 export const DEFAULT_COURSE = "ja-hiragana";
 export const COURSE_PICK_KEY = "echo-kids-course";
 
+// Own keys only: "constructor" or "__proto__" from a tampered entry must not
+// count as a course.
+export function isCourseId(id) {
+  return typeof id === "string" && Object.prototype.hasOwnProperty.call(COURSES, id);
+}
+
 export function courseById(id) {
-  return COURSES[id] || COURSES[DEFAULT_COURSE];
+  return isCourseId(id) ? COURSES[id] : COURSES[DEFAULT_COURSE];
 }
 
 export function itemByChar(course, ch) {
@@ -74,12 +81,12 @@ export function lookalikesIn(course, ch) {
 export function loadCoursePick(storage = globalThis.localStorage) {
   try {
     const id = storage?.getItem(COURSE_PICK_KEY);
-    return COURSES[id] ? id : DEFAULT_COURSE;
+    return isCourseId(id) ? id : DEFAULT_COURSE;
   } catch {
     return DEFAULT_COURSE;
   }
 }
 
 export function saveCoursePick(id, storage = globalThis.localStorage) {
-  try { if (COURSES[id]) storage?.setItem(COURSE_PICK_KEY, id); } catch { /* ignore */ }
+  try { if (isCourseId(id)) storage?.setItem(COURSE_PICK_KEY, id); } catch { /* ignore */ }
 }

@@ -1613,9 +1613,14 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
   flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px;
   background: var(--ls-lime, #D9F36B); font-size: 26px; line-height: 1;
 }
-.kids-course-name { line-height: 1.2; }
-.kids-shell [lang="ko"] { font-family: "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", var(--ls-font-ui), sans-serif; }
+.kids-course-name { line-height: 1.2; white-space: nowrap; }
+.kids-shell [lang="ko"] { font-family: "Apple SD Gothic Neo", "Malgun Gothic", var(--ls-font-ui), sans-serif; }
 .kids-jamo { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 4px 0 0; font-size: 30px; font-weight: 800; }
 .kids-jamo .part { display: inline-grid; place-items: center; min-width: 48px; height: 48px; border-radius: 14px; background: #fff; }
 .kids-jamo .plus { margin: 0 6px; font-size: 22px; opacity: 0.7; }
 .kids-jamo .kids-romaji-side { margin: 0 0 0 14px; font-size: 26px; }
+.kids-course-stars { margin-left: auto; font-size: 14px; opacity: 0.8; white-space: nowrap; }
+.kids-jamo .jamo-cell { display: inline-flex; align-items: center; }
+.kids-jamo .part.silent { opacity: 0.55; flex-direction: column; gap: 0; line-height: 1; }
+.kids-jamo .part.silent small { font-size: 10px; font-weight: 700; margin-top: 2px; }
+.kids-parent-small { font-size: 13px; opacity: 0.8; }
