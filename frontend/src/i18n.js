@@ -525,6 +525,9 @@ Object.assign(dict.es, {
   authOffline: "El servicio de inicio de sesión no responde. Inténtalo de nuevo en un momento.",
 });
 
+const VOICE_WAIT = {"zh": "語音準備中…", "en": "Getting the voice ready…", "ja": "音声を準備中…", "ko": "음성 준비 중…", "fr": "Préparation de la voix…", "es": "Preparando la voz…"};
+Object.keys(VOICE_WAIT).forEach((id) => { dict[id].voiceLoading = VOICE_WAIT[id]; });
+
 export function t(ui, key) {
   return (dict[ui] && dict[ui][key]) || dict.zh[key] || key;
 }
