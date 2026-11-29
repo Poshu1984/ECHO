@@ -50,8 +50,8 @@ function Shape({ tag, attrs }) {
   return <Tag {...attrs} />;
 }
 
-// The course's partner (Nami for Japanese; Pip until a Korean partner is
-// designed) with one of the three CI looks.
+// The course's partner (Nami for Japanese; the main character Koto until a
+// Korean partner is designed) with one of the three CI looks.
 export function KidsMascot({ look = "hello", size = 120, talking = false, who = "nami" }) {
   const data = MASCOTS[who] || MASCOTS.nami;
   const pose = data.looks[look] || data.looks.hello;

@@ -70,6 +70,10 @@ describe("kids hangul curriculum", () => {
   it("plain-consonant tips do not tell Mandarin speakers to use unaspirated ㄍ/ㄉ/ㄅ", () => {
     for (const k of ["가", "다", "바", "자"]) assert.match(HANGUL_TIPS[k].zh, /帶一點點氣/, k);
     for (const k of ["까", "따", "빠", "짜"]) assert.match(HANGUL_TIPS[k].zh, /完全不送氣/, k);
+    for (const k of ["차", "카", "타", "파"]) {
+      assert.match(HANGUL_TIPS[k].zh, /只有一點點氣/, `${k} compares with a lightly aspirated plain sound`);
+      assert.doesNotMatch(HANGUL_TIPS[k].en, /has none/, k);
+    }
   });
 
   it("every picture word contains its syllable where the screen highlights it", () => {
