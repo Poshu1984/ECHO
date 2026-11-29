@@ -1597,4 +1597,6 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 /* Exam review: the right answer put back into the original sentence */
 .answer-sentence { margin-top: 12px; padding: 4px 0 4px 12px; border-left: 3px solid var(--line); scroll-margin-bottom: 12px; }
 .answer-sentence-label { margin: 0 0 4px; font-size: 0.85rem; color: var(--mute); }
+.answer-sentence-pick { margin: 0 0 4px; font-size: 0.9rem; }
+.answer-sentence-pick strong { color: var(--ls-purple, #5B3FD1); background: #EEF9C9; padding: 0 4px; border-radius: 4px; }
 .answer-sentence-play { margin-top: 8px; min-height: 44px; width: 100%; }

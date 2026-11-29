@@ -1715,6 +1715,9 @@ export default function App() {
                   {drillChecked && examAnswer.text ? (
                     <div className="answer-sentence" ref={answerCardRef} role="region" aria-label={tr(examAnswer.filled ? "answerSentence" : "answerOnly")}>
                       <p className="answer-sentence-label">{tr(examAnswer.filled ? "answerSentence" : "answerOnly")}</p>
+                      {examAnswer.filled ? (
+                        <p className="answer-sentence-pick">{tr("answerPick")}<strong>{examAnswer.answer}</strong></p>
+                      ) : null}
                       <BeatLine
                         tokens={examAnswerTokens}
                         joiner={joiner}

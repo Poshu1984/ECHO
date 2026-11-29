@@ -139,5 +139,5 @@ export function answerSentence(item) {
   const before = q.slice(0, m.index);
   const after = q.slice(m.index + m[0].length).replace(HINT, "");
   // Plain concatenation: no "$&"-style replacement patterns from model text.
-  return { text: `${before}${answer}${after}`, filled: true };
+  return { text: `${before}${answer}${after}`, filled: true, answer };
 }

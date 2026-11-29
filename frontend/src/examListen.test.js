@@ -5,12 +5,13 @@ import { t } from "./i18n.js";
 
 describe("exam review: hear the answer in the original sentence", () => {
   it("fills a Japanese full-width blank with the right option", () => {
+    assert.equal(answerSentence({ q: "A ___ B", options: ["x"], a: 0 }).answer, "x");
     const item = {
       q: "来週の出張の件ですが、部長が午後から（　　）予定になっております。",
       options: ["出発される", "出発させる", "出発もらう", "出発いただく"], a: 0,
     };
     assert.deepEqual(answerSentence(item), {
-      text: "来週の出張の件ですが、部長が午後から出発される予定になっております。", filled: true,
+      text: "来週の出張の件ですが、部長が午後から出発される予定になっております。", filled: true, answer: "出発される",
     });
   });
 
@@ -55,7 +56,7 @@ describe("exam review: hear the answer in the original sentence", () => {
   });
 
   it("has labels in all six interface languages", () => {
-    for (const key of ["answerSentence", "listenAnswer", "answerOnly", "listenAnswerOnly"]) {
+    for (const key of ["answerSentence", "listenAnswer", "answerOnly", "listenAnswerOnly", "answerPick"]) {
       for (const ui of ["zh", "en", "ja", "ko", "fr", "es"]) assert.notEqual(t(ui, key), key, `${ui}.${key}`);
       for (const ui of ["ja", "ko", "fr", "es"]) assert.notEqual(t(ui, key), t("en", key), `${ui}.${key} is translated`);
     }

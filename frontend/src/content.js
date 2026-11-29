@@ -318,8 +318,8 @@ export const EXAMPLES = {
   es: [
     { sentence: "¿Puedes hablar un poco más despacio, por favor?", sentence_zh: "可以請你說慢一點嗎？", tag: "requests", why: "請對方放慢速度時用這句。" },
     { sentence: "Me llevo este, y pago con tarjeta.", sentence_zh: "我要這個，用卡付。", tag: "shopping", why: "結帳時說明要買哪一件、怎麼付錢。" },
-    { sentence: "Perdona el retraso. El tren llego tarde.", sentence_zh: "抱歉遲到。火車誤點了。", tag: "commute", why: "因為交通延誤而遲到時用。" },
-    { sentence: "Hay una mesa mas tranquila cerca de la ventana?", sentence_zh: "靠近窗戶有沒有安靜一點的位子？", tag: "cafe", why: "在咖啡廳換位子時用。" },
+    { sentence: "Perdona el retraso. El tren llegó tarde.", sentence_zh: "抱歉遲到。火車誤點了。", tag: "commute", why: "因為交通延誤而遲到時用。" },
+    { sentence: "¿Hay una mesa más tranquila cerca de la ventana?", sentence_zh: "靠近窗戶有沒有安靜一點的位子？", tag: "cafe", why: "在咖啡廳換位子時用。" },
   ],
 };
 
