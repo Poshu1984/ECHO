@@ -8,7 +8,7 @@ import {
   LEARN_LANGS, LEVELS, LEVEL_DISCLAIMER, TUTORS, UNLOCKS, canAccess,
   GREET, VOCAB, EXAMPLES, SCENES,
   greetOf, examBoard, examItemsFor, fallbackPassage, previewPassage,
-  levelById, levelEquivLine, levelOptionLabel,
+  levelById, levelEquivLine, levelName, levelOptionLabel,
 } from "./content.js";
 import {
   beatsOf, isCjk, joinBeats, sentenceRange, ssmlFromBeats,
@@ -17,6 +17,7 @@ import {
 import { BeatLine, LearnLangContext, useBeatAudio } from "./karaoke.jsx";
 import { StoryStage } from "./storyStage.jsx";
 import { VoiceLab } from "./VoiceLab.jsx";
+import KidsMode from "./KidsMode.jsx";
 import { chirpVoiceFor, sampleRequest } from "./voiceLab.js";
 import { segmentsFor, timesFromParts } from "./audioParts.js";
 import { partnerFor } from "./storyDirector.js";
@@ -55,6 +56,9 @@ export default function App() {
   const [pass, setPass] = useState("");
   const [authErr, setAuthErr] = useState("");
   const [ui, setUi] = useState(localStorage.getItem("echoo-ui") || "zh");
+  const [kidsOpen, setKidsOpen] = useState(() => {
+    try { return localStorage.getItem("echo-kids-open") === "1"; } catch { return false; }
+  });
   const [tab, setTab] = useState("chat");
   const [lang, setLang] = useState(LEARN_LANGS[0]);
   const [level, setLevel] = useState("B1");
@@ -118,6 +122,12 @@ export default function App() {
 
   useEffect(() => { localStorage.setItem("echoo-ui", ui); }, [ui]);
   useEffect(() => { localStorage.setItem("echoo-tutor", tutorId); }, [tutorId]);
+  useEffect(() => {
+    try {
+      if (kidsOpen) localStorage.setItem("echo-kids-open", "1");
+      else localStorage.removeItem("echo-kids-open");
+    } catch { /* ignore */ }
+  }, [kidsOpen]);
   useEffect(() => {
     if (!user) return undefined;
     let gone = false;
@@ -1110,6 +1120,10 @@ export default function App() {
     );
   }
 
+  if (kidsOpen) {
+    return <KidsMode ui={ui} onExit={() => setKidsOpen(false)} />;
+  }
+
   return (
     <div className="app-shell">
       {voiceWait && <p role="status" className="voice-wait">{tr("voiceLoading")}</p>}
@@ -1125,6 +1139,10 @@ export default function App() {
             {user.quota ? ` · ${user.plan}` : ""}
           </div>
         </div>
+        <button type="button" className="btn btn-kids shrink-0" onClick={() => { resetTrack(); stopMic(); closeMicStream(); setKidsOpen(true); }}>
+          <img src="/brand/mascots/nami-hello.svg" alt="" aria-hidden="true" />
+          <span>{tr("kidsEntry")}</span>
+        </button>
         <button className="btn btn-ghost shrink-0" style={{ minHeight: 44, padding: "0 12px" }} onClick={() => { resetTrack(); stopMic(); clearSession(); setUser(null); }}>
           {tr("logout")}
         </button>
@@ -1172,7 +1190,7 @@ export default function App() {
             </label>
             <label className="block text-sm">{tr("level")}
               <select value={level} onChange={(e) => setLevel(e.target.value)} className="field mt-1">
-                {LEVELS.map((l) => <option key={l.id} value={l.id}>{levelOptionLabel(l)}</option>)}
+                {LEVELS.map((l) => <option key={l.id} value={l.id}>{levelOptionLabel(l, lang.code)}</option>)}
               </select>
             </label>
             <p className="level-equiv">{levelEquivLine(levelRow, lang.code)}</p>
@@ -1419,7 +1437,7 @@ export default function App() {
         {tab === "articles" && (
           <section className="panel">
             <h2>{tr("articles")} · {examBoard(lang.code)}</h2>
-            <p className="level-equiv">{levelRow.id} {levelRow.zh} · {levelEquivLine(levelRow, lang.code)}</p>
+            <p className="level-equiv">{levelName(levelRow, lang.code)} · {levelEquivLine(levelRow, lang.code)}</p>
             <p className="text-sm text-[var(--mute)] mt-1">{tr("articleHint")}</p>
             {meter(articleStats)}
             {article && (
@@ -1685,7 +1703,7 @@ export default function App() {
         {tab === "exams" && canAccess(user, "exams") && (
           <section className="panel">
             <h2>{tr("exam")} · {examBoard(lang.code)}</h2>
-            <p className="level-equiv">{levelRow.id} {levelRow.zh} · {levelEquivLine(levelRow, lang.code)}</p>
+            <p className="level-equiv">{levelName(levelRow, lang.code)} · {levelEquivLine(levelRow, lang.code)}</p>
             {meter(examStats)}
             {item && (
               <>
