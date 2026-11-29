@@ -65,6 +65,11 @@ const dict = {
     level: "程度",
     send: "送出",
     listen: "聽一次",
+    answerSentence: "填入正確答案的完整句子",
+    listenAnswer: "聽完整句子",
+    answerOnly: "正確答案",
+    listenAnswerOnly: "聽正確答案",
+    answerPick: "填入的是：",
     next: "換一題",
     check: "核對答案",
     correct: "答對了",
@@ -230,6 +235,11 @@ const dict = {
     level: "Level",
     send: "Send",
     listen: "Listen",
+    answerSentence: "The full sentence with the right answer",
+    listenAnswer: "Hear the full sentence",
+    answerOnly: "Right answer",
+    listenAnswerOnly: "Hear the right answer",
+    answerPick: "Filled in: ",
     next: "New item",
     check: "Check answer",
     correct: "Correct",
@@ -345,6 +355,11 @@ const dict = {
 });
 
 Object.assign(dict.ja, {
+  answerSentence: "正解を入れた文",
+  listenAnswer: "文を聞く",
+  answerOnly: "正解",
+  listenAnswerOnly: "正解を聞く",
+  answerPick: "入れた答え：",
   tag: "ECHO｜一問ごとに、一歩前へ。",
   tagShort: "一問ごとに、一歩前へ",
   login: "ログイン",
@@ -408,6 +423,11 @@ Object.assign(dict.ja, {
 });
 
 Object.assign(dict.ko, {
+  answerSentence: "정답을 넣은 문장",
+  listenAnswer: "문장 듣기",
+  answerOnly: "정답",
+  listenAnswerOnly: "정답 듣기",
+  answerPick: "넣은 답: ",
   tag: "ECHO | 한 문제마다, 한 걸음 앞으로.",
   tagShort: "한 문제마다, 한 걸음 앞으로",
   login: "로그인",
@@ -470,6 +490,11 @@ Object.assign(dict.ko, {
 });
 
 Object.assign(dict.fr, {
+  answerSentence: "La phrase complète avec la bonne réponse",
+  listenAnswer: "Écouter la phrase",
+  answerOnly: "Bonne réponse",
+  listenAnswerOnly: "Écouter la réponse",
+  answerPick: "Réponse insérée : ",
   tag: "ECHO | Chaque question, un pas en avant.",
   tagShort: "Chaque question, un pas en avant",
   login: "Connexion",
@@ -532,6 +557,11 @@ Object.assign(dict.fr, {
 });
 
 Object.assign(dict.es, {
+  answerSentence: "La frase completa con la respuesta correcta",
+  listenAnswer: "Escuchar la frase",
+  answerOnly: "Respuesta correcta",
+  listenAnswerOnly: "Escuchar la respuesta",
+  answerPick: "Respuesta insertada: ",
   tag: "ECHO | Cada pregunta, un paso adelante.",
   tagShort: "Cada pregunta, un paso adelante",
   login: "Entrar",

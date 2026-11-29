@@ -35,7 +35,7 @@ import { rememberKey } from "./vary.js";
 import { loadMastery, recordAttempt, statsFor } from "./mastery.js";
 import {
   attachExamMeta, attachExampleQuiz, attachSceneQuiz, attachVocabQuiz,
-  examAnswerIndex, itemTag, itemWhy, pickSimilar, quizAnswer, quizGlosses, quizOptions,
+  answerSentence, examAnswerIndex, itemTag, itemWhy, pickSimilar, quizAnswer, quizGlosses, quizOptions,
 } from "./quiz.js";
 
 function MicIcon() {
@@ -101,6 +101,7 @@ export default function App() {
   const beat = useBeatAudio();
   const trackRef = useRef({ id: "", tokens: [], text: "", mode: "", key: "" });
   const recRef = useRef(null);
+  const answerCardRef = useRef(null);
   const busyRef = useRef(false);
   const playSeq = useRef(0);
   const holdRef = useRef(false);
@@ -751,6 +752,14 @@ export default function App() {
     notePractice(mode, 1);
   }
 
+  // On small phones the answer card lands below the fold of the scroll pane;
+  // bring it into view once after checking so learners know it is there.
+  useEffect(() => {
+    if (!drillChecked || tab !== "exams") return;
+    const el = answerCardRef.current;
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [drillChecked, tab]);
+
   function choiceClass(i, item) {
     const answer = quizAnswer(item);
     if (drillChecked) {
@@ -837,6 +846,7 @@ export default function App() {
   }
 
   async function nextExam(manual = true) {
+    resetTrack();
     resetDrill();
     setBusy(true);
     if (manual) setErr("");
@@ -1043,6 +1053,8 @@ export default function App() {
   const vocabSentTokens = v ? beatsOf(v.sentence, lang.code) : [];
   const exampleTokens = ex ? beatsOf(ex.sentence, lang.code) : [];
   const sceneTokens = scene ? beatsOf(scene.prompt, lang.code) : [];
+  const examAnswer = item ? answerSentence(item) : { text: "", filled: false };
+  const examAnswerTokens = examAnswer.text ? beatsOf(examAnswer.text, lang.code) : [];
   const hit = translateItem;
   const qTokens = hit ? lookupBeats(hit.query, hit.query_lang) : [];
   const tTokens = hit ? lookupBeats(hit.translation, hit.translation_lang) : [];
@@ -1700,6 +1712,24 @@ export default function App() {
                   {gloss(item.q_zh) ? <p className="beat-native on mt-1">{item.q_zh}</p> : null}
                   {choices(item)}
                   {review(item)}
+                  {drillChecked && examAnswer.text ? (
+                    <div className="answer-sentence" ref={answerCardRef} role="region" aria-label={tr(examAnswer.filled ? "answerSentence" : "answerOnly")}>
+                      <p className="answer-sentence-label">{tr(examAnswer.filled ? "answerSentence" : "answerOnly")}</p>
+                      {examAnswer.filled ? (
+                        <p className="answer-sentence-pick">{tr("answerPick")}<strong>{examAnswer.answer}</strong></p>
+                      ) : null}
+                      <BeatLine
+                        tokens={examAnswerTokens}
+                        joiner={joiner}
+                        active={trackId === "examAnswer" ? highlight : -1}
+                        fromHere={tr("fromHere")}
+                        onToken={(tok) => playTokens("examAnswer", examAnswer.text, examAnswerTokens, tok, null)}
+                      />
+                      <button type="button" className="btn btn-line answer-sentence-play" onClick={() => playTokens("examAnswer", examAnswer.text, examAnswerTokens, 0, null)}>
+                        <span aria-hidden="true">🔊</span> {tr(examAnswer.filled ? "listenAnswer" : "listenAnswerOnly")}
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
                 <div className="grid grid-cols-2 gap-2 mt-3 shrink-0">
                   <button className="btn btn-primary" disabled={drillChecked} onClick={() => checkDrill("exams", item)}>{tr("check")}</button>
