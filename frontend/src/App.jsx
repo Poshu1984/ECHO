@@ -92,6 +92,7 @@ export default function App() {
   const [nodes, setNodes] = useState([]);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [installHint, setInstallHint] = useState(false);
+  const [voiceWait, setVoiceWait] = useState(false);
   const [trackId, setTrackId] = useState("");
   const beat = useBeatAudio();
   const trackRef = useRef({ id: "", tokens: [], text: "", mode: "", key: "" });
@@ -336,7 +337,15 @@ export default function App() {
     const seq = playSeq.current;
     const speech = voiceLang || lang.speech;
     const beatCode = codeOfSpeech(speech) || lang.code;
-    const ready = await loadTrack(id, text, tokens, speech, sentences);
+    // Cloud voices can take a moment: show at once that the tap registered.
+    const slow = setTimeout(() => { if (playSeq.current === seq) setVoiceWait(true); }, 250);
+    let ready = false;
+    try {
+      ready = await loadTrack(id, text, tokens, speech, sentences);
+    } finally {
+      clearTimeout(slow);
+      if (playSeq.current === seq) setVoiceWait(false);
+    }
     if (!ready || playSeq.current !== seq) return;
     const start = Math.max(0, Math.min(startAt, tokens.length - 1));
     const lineCode = trackRef.current.beatCode || beatCode;
@@ -372,6 +381,7 @@ export default function App() {
 
   function resetTrack() {
     playSeq.current += 1;
+    setVoiceWait(false);
     beat.stop();
     stopDeviceSpeech();
     beat.setLoop(null);
@@ -1084,6 +1094,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {voiceWait && <p role="status" className="voice-wait">{tr("voiceLoading")}</p>}
       <header className="panel app-header">
         <img src="/brand/logo/mark-primary.svg" alt="" className="brand-seal brand-seal-sm shrink-0" />
         <div className="min-w-0 flex-1">

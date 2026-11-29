@@ -1393,3 +1393,22 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 .brand-login-lockup { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .brand-seal-lg { width: 64px; height: 64px; border-radius: 16px; }
 .brand-name-lg { font-family: var(--ls-font-display); font-size: 3rem; line-height: 1; color: var(--ls-ink); letter-spacing: 0.02em; }
+
+/* Shown while a cloud voice is being prepared after a tap */
+.voice-wait {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--ls-ink);
+  color: #fff;
+  font-size: 0.9rem;
+  pointer-events: none;
+  animation: voice-wait-pulse 1.2s ease-in-out infinite;
+}
+@keyframes voice-wait-pulse { 50% { opacity: 0.7; } }
+@media (prefers-reduced-motion: reduce) { .voice-wait { animation: none; } }
