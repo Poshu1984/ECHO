@@ -1600,3 +1600,22 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 .answer-sentence-pick { margin: 0 0 4px; font-size: 0.9rem; }
 .answer-sentence-pick strong { color: var(--ls-purple, #5B3FD1); background: #EEF9C9; padding: 0 4px; border-radius: 4px; }
 .answer-sentence-play { margin-top: 8px; min-height: 44px; width: 100%; }
+
+/* Kids mode · letter course picker and hangul letter breakdown */
+.kids-courses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; }
+.kids-course {
+  display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px 12px;
+  border: 3px solid transparent; border-radius: 20px; background: rgba(255, 255, 255, 0.6); color: var(--kids-ink);
+  font-weight: 800; font-size: 16px; text-align: left;
+}
+.kids-course.on { background: #fff; border-color: var(--kids-ink); }
+.kids-course-badge {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px;
+  background: var(--ls-lime, #D9F36B); font-size: 26px; line-height: 1;
+}
+.kids-course-name { line-height: 1.2; }
+.kids-shell [lang="ko"] { font-family: "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", var(--ls-font-ui), sans-serif; }
+.kids-jamo { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 4px 0 0; font-size: 30px; font-weight: 800; }
+.kids-jamo .part { display: inline-grid; place-items: center; min-width: 48px; height: 48px; border-radius: 14px; background: #fff; }
+.kids-jamo .plus { margin: 0 6px; font-size: 22px; opacity: 0.7; }
+.kids-jamo .kids-romaji-side { margin: 0 0 0 14px; font-size: 26px; }

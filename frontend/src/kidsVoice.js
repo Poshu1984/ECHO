@@ -1,25 +1,27 @@
-// Kids mode · sound for fixed content (kana and picture words).
+// Kids mode · sound for fixed content (letters and picture words).
 //
 // Never calls the server's TTS, so it costs nothing and needs no key:
-//   1. a pre-recorded file listed in /kids/audio/ja/manifest.json, if one
-//      exists (see scripts/build-kana-audio.mjs), otherwise
-//   2. the device's own Japanese voice (speechSynthesis), otherwise
-//   3. nothing: the screen still works and says the device has no voice.
-import { ALL_KANA } from "./kidsHiragana.js";
+//   1. a pre-recorded file listed in the course's /kids/audio/<lang>/
+//      manifest.json, if one exists (see scripts/build-kana-audio.mjs),
+//   2. otherwise the device's own voice for that language (speechSynthesis),
+//   3. otherwise nothing: the screen still works and says there is no voice.
+// Every function takes the course last; leaving it out means hiragana.
+import { COURSES, DEFAULT_COURSE } from "./kidsCourses.js";
 
-export const AUDIO_BASE = "/kids/audio/ja/";
+const HIRAGANA = COURSES[DEFAULT_COURSE];
+export const AUDIO_BASE = HIRAGANA.audioBase;
 
 // File id for a kana and for its picture word. を is "wo" so it does not
 // collide with お ("o").
 export function kanaFileId(kana) {
-  return kana.k === "を" ? "wo" : kana.r;
+  return HIRAGANA.fileId(kana);
 }
 
-// て and め are both a kana and a whole word, so they are recorded once.
-export function audioPlan() {
+// A letter that is also a whole word (て, め, 이, 차) is recorded once.
+export function audioPlan(course = HIRAGANA) {
   const seen = new Set();
-  return ALL_KANA.flatMap((kana) => {
-    const id = kanaFileId(kana);
+  return course.all.flatMap((kana) => {
+    const id = course.fileId(kana);
     return [
       { text: kana.k, file: `${id}.mp3` },
       { text: kana.word, file: `w-${id}.mp3` },
@@ -29,17 +31,20 @@ export function audioPlan() {
 
 // manifest: { files: { "<text>": "<file>.mp3" } }. Only plain file names
 // from the plan are accepted.
-export function fileFor(text, manifest) {
+export function fileFor(text, manifest, course = HIRAGANA) {
   const file = manifest?.files?.[text];
   if (typeof file !== "string" || !/^[a-z-]+\.mp3$/.test(file)) return "";
-  return `${AUDIO_BASE}${file}`;
+  return `${course.audioBase}${file}`;
 }
 
-const JA_PREFERRED = /Kyoko|O-ren|Otoya|Google 日本語|Nanami|Haruka|Ayumi/i;
+export function pickVoice(voices, course = HIRAGANA) {
+  const lang = new RegExp(`^${course.lang}(-|_|$)`, "i");
+  const mine = (voices || []).filter((v) => lang.test(v?.lang || ""));
+  return mine.find((v) => course.voicePrefer.test(v.name || "")) || mine[0] || null;
+}
 
 export function pickJaVoice(voices) {
-  const ja = (voices || []).filter((v) => /^ja(-|_|$)/i.test(v?.lang || ""));
-  return ja.find((v) => JA_PREFERRED.test(v.name || "")) || ja[0] || null;
+  return pickVoice(voices, HIRAGANA);
 }
 
 export function pickZhVoice(voices) {
@@ -49,19 +54,19 @@ export function pickZhVoice(voices) {
     || null;
 }
 
-let manifestPromise = null;
-export function loadManifest(fetcher = globalThis.fetch) {
-  if (!manifestPromise) {
-    manifestPromise = Promise.resolve()
-      .then(() => fetcher(`${AUDIO_BASE}manifest.json`, { cache: "force-cache" }))
+const manifests = new Map();
+export function loadManifest(fetcher = globalThis.fetch, course = HIRAGANA) {
+  if (!manifests.has(course.id)) {
+    manifests.set(course.id, Promise.resolve()
+      .then(() => fetcher(`${course.audioBase}manifest.json`, { cache: "force-cache" }))
       .then((res) => (res && res.ok ? res.json() : null))
-      .catch(() => null);
+      .catch(() => null));
   }
-  return manifestPromise;
+  return manifests.get(course.id);
 }
 
-export async function hasRecordings() {
-  const manifest = await loadManifest();
+export async function hasRecordings(course = HIRAGANA) {
+  const manifest = await loadManifest(undefined, course);
   return Boolean(manifest && Object.keys(manifest.files || {}).length);
 }
 
@@ -78,8 +83,12 @@ export function stopKidsVoice() {
   try { synth()?.cancel(); } catch { /* ignore */ }
 }
 
+export function hasVoice(course = HIRAGANA) {
+  return Boolean(pickVoice(synth()?.getVoices?.() || [], course));
+}
+
 export function hasJaVoice() {
-  return Boolean(pickJaVoice(synth()?.getVoices?.() || []));
+  return hasVoice(HIRAGANA);
 }
 
 // eslint-disable-next-line no-unused-vars
@@ -98,14 +107,15 @@ function speakDevice(text, voice, lang, rate, onEnd) {
   return true;
 }
 
-// Speak Japanese. Returns how it was played: "file" | "device" | "none".
-export async function sayJa(text, { slow = false } = {}) {
+// Speak the course language. Returns how it was played:
+// "file" | "device" | "none" | "skipped".
+export async function sayIn(course, text, { slow = false } = {}) {
   stopKidsVoice();
   const mine = seq;
-  const manifest = await loadManifest();
+  const manifest = await loadManifest(undefined, course);
   // A newer sound (or leaving the screen) started while we waited.
   if (mine !== seq) return "skipped";
-  const url = fileFor(text, manifest);
+  const url = fileFor(text, manifest, course);
   if (url && typeof Audio !== "undefined") {
     try {
       const a = new Audio(url);
@@ -115,9 +125,13 @@ export async function sayJa(text, { slow = false } = {}) {
       return "file";
     } catch { /* fall through to device voice */ }
   }
-  const voice = pickJaVoice(synth()?.getVoices?.() || []);
+  const voice = pickVoice(synth()?.getVoices?.() || [], course);
   if (!voice) return "none";
-  return speakDevice(text, voice, "ja-JP", slow ? 0.6 : 0.8) ? "device" : "none";
+  return speakDevice(text, voice, course.speechLang, slow ? 0.6 : 0.8) ? "device" : "none";
+}
+
+export function sayJa(text, opts) {
+  return sayIn(HIRAGANA, text, opts);
 }
 
 // Short spoken instruction in Chinese for children who can't read yet.

@@ -1,20 +1,32 @@
 #!/usr/bin/env node
-// One-time recording of the kids hiragana sounds (46 kana + 46 picture words)
-// into public/kids/audio/ja/, plus manifest.json. Run by the owner on a
+// One-time recording of a kids course's sounds (letters + picture words)
+// into public/kids/audio/<lang>/, plus manifest.json. Run by the owner on a
 // machine that has the Google TTS key in the environment; the app never
 // calls TTS for this content afterwards, and works without these files
-// (it falls back to the device's Japanese voice).
+// (it falls back to the device's voice for that language).
 //
-//   GOOGLE_TTS_API_KEY=... node scripts/build-kana-audio.mjs
-//   KANA_VOICE=ja-JP-Neural2-B node scripts/build-kana-audio.mjs   # other voice
+//   GOOGLE_TTS_API_KEY=... node scripts/build-kana-audio.mjs                       # hiragana
+//   KIDS_COURSE=ko-hangul GOOGLE_TTS_API_KEY=... node scripts/build-kana-audio.mjs # hangul
+//   KANA_VOICE=ja-JP-Neural2-B node scripts/build-kana-audio.mjs                   # other voice
 //
 // The key is read from the environment only and is never printed or written.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { audioPlan } from "../src/kidsVoice.js";
+import { COURSES } from "../src/kidsCourses.js";
+
+const course = COURSES[process.env.KIDS_COURSE || "ja-hiragana"];
+if (!course) {
+  console.error(`Unknown KIDS_COURSE. Use one of: ${Object.keys(COURSES).join(", ")}`);
+  process.exit(1);
+}
+const DEFAULT_VOICES = {
+  ja: ["ja-JP-Chirp3-HD-Aoede", "ja-JP-Neural2-B"],
+  ko: ["ko-KR-Chirp3-HD-Aoede", "ko-KR-Neural2-A"],
+};
 
 const key = process.env.GOOGLE_TTS_API_KEY || "";
-const voices = [process.env.KANA_VOICE, "ja-JP-Chirp3-HD-Aoede", "ja-JP-Neural2-B"].filter(Boolean);
-const out = new URL("../public/kids/audio/ja/", import.meta.url);
+const voices = [process.env.KANA_VOICE, ...(DEFAULT_VOICES[course.lang] || [])].filter(Boolean);
+const out = new URL(`../public${course.audioBase}`, import.meta.url);
 
 if (!key) {
   console.error("GOOGLE_TTS_API_KEY is not set. Nothing was recorded (the app keeps using the device voice).");
@@ -29,7 +41,7 @@ async function synth(text) {
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key },
       body: JSON.stringify({
         input: { text },
-        voice: { languageCode: "ja-JP", name },
+        voice: { languageCode: course.speechLang, name },
         audioConfig: { audioEncoding: "MP3", speakingRate: 0.9 },
       }),
     });
@@ -45,7 +57,7 @@ async function synth(text) {
 mkdirSync(out, { recursive: true });
 const files = {};
 let voiceUsed = "";
-for (const row of audioPlan()) {
+for (const row of audioPlan(course)) {
   const { audio, voice } = await synth(row.text);
   voiceUsed = voiceUsed || voice;
   writeFileSync(new URL(row.file, out), audio);
