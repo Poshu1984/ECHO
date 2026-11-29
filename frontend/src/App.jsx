@@ -101,6 +101,7 @@ export default function App() {
   const beat = useBeatAudio();
   const trackRef = useRef({ id: "", tokens: [], text: "", mode: "", key: "" });
   const recRef = useRef(null);
+  const answerCardRef = useRef(null);
   const busyRef = useRef(false);
   const playSeq = useRef(0);
   const holdRef = useRef(false);
@@ -750,6 +751,14 @@ export default function App() {
     if (ok) gain(mode === "exams" ? 12 : mode === "articles" ? 8 : 4);
     notePractice(mode, 1);
   }
+
+  // On small phones the answer card lands below the fold of the scroll pane;
+  // bring it into view once after checking so learners know it is there.
+  useEffect(() => {
+    if (!drillChecked || tab !== "exams") return;
+    const el = answerCardRef.current;
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [drillChecked, tab]);
 
   function choiceClass(i, item) {
     const answer = quizAnswer(item);
@@ -1704,8 +1713,8 @@ export default function App() {
                   {choices(item)}
                   {review(item)}
                   {drillChecked && examAnswer.text ? (
-                    <div className="answer-sentence">
-                      {examAnswer.filled ? <p className="answer-sentence-label">{tr("answerSentence")}</p> : null}
+                    <div className="answer-sentence" ref={answerCardRef} role="region" aria-label={tr(examAnswer.filled ? "answerSentence" : "answerOnly")}>
+                      <p className="answer-sentence-label">{tr(examAnswer.filled ? "answerSentence" : "answerOnly")}</p>
                       <BeatLine
                         tokens={examAnswerTokens}
                         joiner={joiner}
@@ -1714,7 +1723,7 @@ export default function App() {
                         onToken={(tok) => playTokens("examAnswer", examAnswer.text, examAnswerTokens, tok, null)}
                       />
                       <button type="button" className="btn btn-line answer-sentence-play" onClick={() => playTokens("examAnswer", examAnswer.text, examAnswerTokens, 0, null)}>
-                        <span aria-hidden="true">🔊</span> {tr("listenAnswer")}
+                        <span aria-hidden="true">🔊</span> {tr(examAnswer.filled ? "listenAnswer" : "listenAnswerOnly")}
                       </button>
                     </div>
                   ) : null}

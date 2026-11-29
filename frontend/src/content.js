@@ -316,7 +316,7 @@ export const EXAMPLES = {
     { sentence: "창가 쪽에 더 조용한 자리 있어요?", sentence_zh: "靠近窗戶有沒有安靜一點的位子？", tag: "cafe", why: "在咖啡廳換位子時用。" },
   ],
   es: [
-    { sentence: "Puedes hablar un poco mas despacio, por favor?", sentence_zh: "可以請你說慢一點嗎？", tag: "requests", why: "請對方放慢速度時用這句。" },
+    { sentence: "¿Puedes hablar un poco más despacio, por favor?", sentence_zh: "可以請你說慢一點嗎？", tag: "requests", why: "請對方放慢速度時用這句。" },
     { sentence: "Me llevo este, y pago con tarjeta.", sentence_zh: "我要這個，用卡付。", tag: "shopping", why: "結帳時說明要買哪一件、怎麼付錢。" },
     { sentence: "Perdona el retraso. El tren llego tarde.", sentence_zh: "抱歉遲到。火車誤點了。", tag: "commute", why: "因為交通延誤而遲到時用。" },
     { sentence: "Hay una mesa mas tranquila cerca de la ventana?", sentence_zh: "靠近窗戶有沒有安靜一點的位子？", tag: "cafe", why: "在咖啡廳換位子時用。" },
@@ -383,7 +383,7 @@ export const EXAMS = {
       { q: "I look forward _____ your reply.", q_zh: "我期待_____你的回覆。", options: ["to receive", "receiving", "to receiving", "receive"], options_zh: ["去收到", "收到（動名詞）", "to + 動名詞", "收到"], a: 2, tag: "look-forward-to", why: "look forward to 後面接動名詞，所以是 to receiving。" },
       { q: "The meeting was put _____ until Monday.", q_zh: "會議被_____到星期一。", options: ["off", "on", "up", "in"], options_zh: ["延期", "穿上", "舉起", "進入"], a: 0, tag: "phrasal-put-off", why: "put off 是延期。put on 是穿上，put up 是舉起或張貼。" },
       { q: "They put _____ the launch until May.", q_zh: "他們把發表_____到五月。", options: ["off", "on", "up", "in"], options_zh: ["延期", "穿上", "舉起", "進入"], a: 0, tag: "phrasal-put-off", why: "put off 是延期。這裡是把發表延後。" },
-      { q: "He is used _____ early.", q_zh: "他習慣_____早起。", options: ["to get", "to getting", "get", "getting"], options_zh: ["去起床", "習慣於 + 動名詞", "起床", "正在起床"], a: 1, tag: "used-to-gerund", why: "be used to + 動名詞表示「習慣於」。used to + 原形才是「以前常做」。" },
+      { q: "He is used _____ up early.", q_zh: "他習慣_____早起。", options: ["to get", "to getting", "get", "getting"], options_zh: ["去起床", "習慣於 + 動名詞", "起床", "正在起床"], a: 1, tag: "used-to-gerund", why: "be used to + 動名詞表示「習慣於」。used to + 原形才是「以前常做」。" },
       { q: "I am used _____ in a noisy office.", q_zh: "我習慣_____在吵雜的辦公室工作。", options: ["to work", "to working", "work", "working"], options_zh: ["去工作", "習慣於 + 動名詞", "工作", "正在工作"], a: 1, tag: "used-to-gerund", why: "be used to 後面接 V-ing，所以是 to working。" },
       { q: "Neither of the answers _____ correct.", q_zh: "兩個答案_____都不對。", options: ["is", "are", "be", "were"], options_zh: ["是（單數）", "是（複數）", "原形", "過去複數"], a: 0, tag: "neither-singular", why: "neither of + 複數名詞，動詞仍用單數 is。" },
       { q: "Neither of the reports _____ ready.", q_zh: "兩份報告_____都還沒好。", options: ["is", "are", "be", "were"], options_zh: ["是（單數）", "是（複數）", "原形", "過去複數"], a: 0, tag: "neither-singular", why: "neither of 後面動詞仍用單數 is。" },
@@ -431,8 +431,8 @@ export const EXAMS = {
       { q: "Je dois envoyer le dossier _____ lundi.", q_zh: "我必須在週一_____把檔案寄出。", options: ["avant", "depuis", "pendant", "sans"], options_zh: ["在…之前", "自從", "在…期間", "沒有"], a: 0, tag: "preposition-deadline", why: "截止時間用 avant。" },
       { q: "Elle _____ au bureau depuis 9 heures.", q_zh: "她從九點起就_____在辦公室。", options: ["est", "a", "va", "fait"], options_zh: ["是／在", "有", "去", "做"], a: 0, tag: "etre-location", why: "人在某處用 être。" },
       { q: "Pouvez-vous parler plus _____ ?", q_zh: "可以請你說更_____嗎？", options: ["lentement", "souvent", "jamais", "beaucoup"], options_zh: ["慢", "常", "從不", "很多"], a: 0, tag: "adverb", why: "請對方說慢一點用 lentement。" },
-      { q: "Je _____ etudiant.", q_zh: "我_____學生。", options: ["suis", "es", "est", "sommes"], options_zh: ["是（我）", "是（你）", "是（他）", "是（我們）"], a: 0, tag: "etre-suis", level: "Bridge", why: "je 配 suis。DELF A1 / Bridge。" },
-      { q: "Il faut que vous _____ prets.", q_zh: "你們必須準備好。", options: ["soyez", "etes", "etre", "etiez"], options_zh: ["虛擬式", "直陳現在", "原形", "未完成過去"], a: 0, tag: "subjunctive-falloir", level: "C1", why: "il faut que 後面用虛擬式 soyez。DALF C1。" },
+      { q: "Je _____ étudiant.", q_zh: "我_____學生。", options: ["suis", "es", "est", "sommes"], options_zh: ["是（我）", "是（你）", "是（他）", "是（我們）"], a: 0, tag: "etre-suis", level: "Bridge", why: "je 配 suis。DELF A1 / Bridge。" },
+      { q: "Il faut que vous _____ prêts.", q_zh: "你們必須準備好。", options: ["soyez", "êtes", "être", "étiez"], options_zh: ["虛擬式", "直陳現在", "原形", "未完成過去"], a: 0, tag: "subjunctive-falloir", level: "C1", why: "il faut que 後面用虛擬式 soyez。DALF C1。" },
     ],
   },
   ko: {
@@ -449,10 +449,10 @@ export const EXAMS = {
     board: "DELE 風格",
     items: [
       { q: "El informe debe estar listo _____ el viernes.", q_zh: "報告必須在週五_____準備好。", options: ["para", "desde", "sin", "entre"], options_zh: ["在…之前", "自從", "沒有", "在…之間"], a: 0, tag: "preposition-deadline", why: "截止期限用 para。" },
-      { q: "Puedes hablar mas _____ ?", q_zh: "可以說更_____嗎？", options: ["despacio", "nunca", "ayer", "mucho"], options_zh: ["慢", "從不", "昨天", "很多"], a: 0, tag: "adverb", why: "請對方說慢一點用 despacio。" },
-      { q: "Llevo dos anos _____ aqui.", q_zh: "我在這裡已經兩年_____。", options: ["viviendo", "vivo", "vivi", "vivir"], options_zh: ["住著", "我住", "住了", "住（原形）"], a: 0, tag: "llevar-gerund", why: "llevar + 時間 + gerundio 表示持續，所以用 viviendo。" },
+      { q: "¿Puedes hablar más _____?", q_zh: "可以說更_____嗎？", options: ["despacio", "nunca", "ayer", "mucho"], options_zh: ["慢", "從不", "昨天", "很多"], a: 0, tag: "adverb", why: "請對方說慢一點用 despacio。" },
+      { q: "Llevo dos años _____ aquí.", q_zh: "我在這裡已經兩年_____。", options: ["viviendo", "vivo", "viví", "vivir"], options_zh: ["住著", "我住", "住了", "住（原形）"], a: 0, tag: "llevar-gerund", why: "llevar + 時間 + gerundio 表示持續，所以用 viviendo。" },
       { q: "Yo _____ estudiante.", q_zh: "我_____學生。", options: ["soy", "eres", "es", "somos"], options_zh: ["是（我）", "是（你）", "是（他）", "是（我們）"], a: 0, tag: "ser-soy", level: "Bridge", why: "yo 配 soy。DELE A1 / Bridge。" },
-      { q: "Es necesario que _____ inmediatamente.", q_zh: "必須立刻_____。", options: ["actuen", "actuan", "actuar", "actuaban"], options_zh: ["虛擬式", "直陳現在", "原形", "過去進行"], a: 0, tag: "subjunctive-necesario", level: "C1", why: "es necesario que 後面用虛擬式。DELE C1。" },
+      { q: "Es necesario que _____ inmediatamente.", q_zh: "必須立刻_____。", options: ["actúen", "actúan", "actuar", "actuaban"], options_zh: ["虛擬式", "直陳現在", "原形", "過去進行"], a: 0, tag: "subjunctive-necesario", level: "C1", why: "es necesario que 後面用虛擬式。DELE C1。" },
     ],
   },
 };

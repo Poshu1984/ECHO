@@ -118,17 +118,26 @@ export function attachExamMeta(item) {
   };
 }
 
-// A blank in a question stem: ____, full-width underscores, ( ), full-width
-// brackets with ideographic spaces (U+3000), [ ] or full-width [ ].
-const BLANK = /_{2,}|＿{2,}|[（(][\s\u3000]*[）)]|［[\s\u3000]*］|\[[\s\u3000]*\]/;
+// A blank in a question stem: ____, full-width underscores, full-width
+// brackets with optional (ideographic) spaces, half-width ( ) with at least
+// one space (so "f()" is not a blank), or [ ] / full-width [ ].
+const BLANK_SRC = String.raw`_{2,}|＿{2,}|（[\s\u3000]*[）)]|\([\s\u3000]*）|\([\s\u3000]+\)|［[\s\u3000]*］|\[[\s\u3000]*\]`;
+const BLANK = new RegExp(BLANK_SRC);
+const BLANKS = new RegExp(BLANK_SRC, "g");
+// A half-width word hint right after the blank, e.g. "He ____ (go) home."
+const HINT = /^\s*\([A-Za-z][A-Za-z '-]*\)/;
 
 // The original sentence with the right answer filled into the blank, so the
-// learner can hear it as a native speaker would say it. A stem without a
-// blank (e.g. "what does X mean?") gives just the answer.
+// learner can hear it as a native speaker would say it. A stem without
+// exactly one blank (e.g. "what does X mean?") gives just the answer.
 export function answerSentence(item) {
   const answer = String(quizOptions(item)[quizAnswer(item)] || "").trim();
   if (!answer) return { text: "", filled: false };
   const q = String(item?.q || "");
-  if (BLANK.test(q)) return { text: q.replace(BLANK, answer), filled: true };
-  return { text: answer, filled: false };
+  if ((q.match(BLANKS) || []).length !== 1) return { text: answer, filled: false };
+  const m = q.match(BLANK);
+  const before = q.slice(0, m.index);
+  const after = q.slice(m.index + m[0].length).replace(HINT, "");
+  // Plain concatenation: no "$&"-style replacement patterns from model text.
+  return { text: `${before}${answer}${after}`, filled: true };
 }

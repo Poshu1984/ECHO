@@ -1595,6 +1595,6 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 @media (prefers-reduced-motion: reduce) { .voice-wait { animation: none; } }
 
 /* Exam review: the right answer put back into the original sentence */
-.answer-sentence { margin-top: 12px; padding: 12px; border-radius: 16px; background: var(--ls-paper, #FAF8F2); border: 1px solid var(--line); }
+.answer-sentence { margin-top: 12px; padding: 4px 0 4px 12px; border-left: 3px solid var(--line); scroll-margin-bottom: 12px; }
 .answer-sentence-label { margin: 0 0 4px; font-size: 0.85rem; color: var(--mute); }
 .answer-sentence-play { margin-top: 8px; min-height: 44px; width: 100%; }
