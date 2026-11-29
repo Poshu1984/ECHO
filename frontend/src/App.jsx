@@ -6,7 +6,7 @@ import {
   LEARN_LANGS, LEVELS, LEVEL_DISCLAIMER, TUTORS, UNLOCKS, canAccess,
   GREET, VOCAB, EXAMPLES, SCENES,
   greetOf, examBoard, examItemsFor, fallbackPassage, previewPassage,
-  levelById, levelEquivLine, levelOptionLabel,
+  levelById, levelEquivLine, levelName, levelOptionLabel,
 } from "./content.js";
 import {
   beatsOf, isCjk, joinBeats, sentenceRange, ssmlFromBeats,
@@ -1160,7 +1160,7 @@ export default function App() {
             </label>
             <label className="block text-sm">{tr("level")}
               <select value={level} onChange={(e) => setLevel(e.target.value)} className="field mt-1">
-                {LEVELS.map((l) => <option key={l.id} value={l.id}>{levelOptionLabel(l)}</option>)}
+                {LEVELS.map((l) => <option key={l.id} value={l.id}>{levelOptionLabel(l, lang.code)}</option>)}
               </select>
             </label>
             <p className="level-equiv">{levelEquivLine(levelRow, lang.code)}</p>
@@ -1407,7 +1407,7 @@ export default function App() {
         {tab === "articles" && (
           <section className="panel">
             <h2>{tr("articles")} · {examBoard(lang.code)}</h2>
-            <p className="level-equiv">{levelRow.id} {levelRow.zh} · {levelEquivLine(levelRow, lang.code)}</p>
+            <p className="level-equiv">{levelName(levelRow, lang.code)} · {levelEquivLine(levelRow, lang.code)}</p>
             <p className="text-sm text-[var(--mute)] mt-1">{tr("articleHint")}</p>
             {meter(articleStats)}
             {article && (
@@ -1673,7 +1673,7 @@ export default function App() {
         {tab === "exams" && canAccess(user, "exams") && (
           <section className="panel">
             <h2>{tr("exam")} · {examBoard(lang.code)}</h2>
-            <p className="level-equiv">{levelRow.id} {levelRow.zh} · {levelEquivLine(levelRow, lang.code)}</p>
+            <p className="level-equiv">{levelName(levelRow, lang.code)} · {levelEquivLine(levelRow, lang.code)}</p>
             {meter(examStats)}
             {item && (
               <>
