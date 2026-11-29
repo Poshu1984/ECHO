@@ -35,7 +35,7 @@ import { rememberKey } from "./vary.js";
 import { loadMastery, recordAttempt, statsFor } from "./mastery.js";
 import {
   attachExamMeta, attachExampleQuiz, attachSceneQuiz, attachVocabQuiz,
-  examAnswerIndex, itemTag, itemWhy, pickSimilar, quizAnswer, quizGlosses, quizOptions,
+  answerSentence, examAnswerIndex, itemTag, itemWhy, pickSimilar, quizAnswer, quizGlosses, quizOptions,
 } from "./quiz.js";
 
 function MicIcon() {
@@ -837,6 +837,7 @@ export default function App() {
   }
 
   async function nextExam(manual = true) {
+    resetTrack();
     resetDrill();
     setBusy(true);
     if (manual) setErr("");
@@ -1043,6 +1044,8 @@ export default function App() {
   const vocabSentTokens = v ? beatsOf(v.sentence, lang.code) : [];
   const exampleTokens = ex ? beatsOf(ex.sentence, lang.code) : [];
   const sceneTokens = scene ? beatsOf(scene.prompt, lang.code) : [];
+  const examAnswer = item ? answerSentence(item) : { text: "", filled: false };
+  const examAnswerTokens = examAnswer.text ? beatsOf(examAnswer.text, lang.code) : [];
   const hit = translateItem;
   const qTokens = hit ? lookupBeats(hit.query, hit.query_lang) : [];
   const tTokens = hit ? lookupBeats(hit.translation, hit.translation_lang) : [];
@@ -1700,6 +1703,21 @@ export default function App() {
                   {gloss(item.q_zh) ? <p className="beat-native on mt-1">{item.q_zh}</p> : null}
                   {choices(item)}
                   {review(item)}
+                  {drillChecked && examAnswer.text ? (
+                    <div className="answer-sentence">
+                      {examAnswer.filled ? <p className="answer-sentence-label">{tr("answerSentence")}</p> : null}
+                      <BeatLine
+                        tokens={examAnswerTokens}
+                        joiner={joiner}
+                        active={trackId === "examAnswer" ? highlight : -1}
+                        fromHere={tr("fromHere")}
+                        onToken={(tok) => playTokens("examAnswer", examAnswer.text, examAnswerTokens, tok, null)}
+                      />
+                      <button type="button" className="btn btn-line answer-sentence-play" onClick={() => playTokens("examAnswer", examAnswer.text, examAnswerTokens, 0, null)}>
+                        <span aria-hidden="true">🔊</span> {tr("listenAnswer")}
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
                 <div className="grid grid-cols-2 gap-2 mt-3 shrink-0">
                   <button className="btn btn-primary" disabled={drillChecked} onClick={() => checkDrill("exams", item)}>{tr("check")}</button>

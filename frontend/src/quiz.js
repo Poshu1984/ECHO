@@ -117,3 +117,18 @@ export function attachExamMeta(item) {
     why: item.why || (correct ? `正確答案是「${correct}」。` : ""),
   };
 }
+
+// A blank in a question stem: ____, full-width underscores, ( ), full-width
+// brackets with ideographic spaces (U+3000), [ ] or full-width [ ].
+const BLANK = /_{2,}|＿{2,}|[（(][\s\u3000]*[）)]|［[\s\u3000]*］|\[[\s\u3000]*\]/;
+
+// The original sentence with the right answer filled into the blank, so the
+// learner can hear it as a native speaker would say it. A stem without a
+// blank (e.g. "what does X mean?") gives just the answer.
+export function answerSentence(item) {
+  const answer = String(quizOptions(item)[quizAnswer(item)] || "").trim();
+  if (!answer) return { text: "", filled: false };
+  const q = String(item?.q || "");
+  if (BLANK.test(q)) return { text: q.replace(BLANK, answer), filled: true };
+  return { text: answer, filled: false };
+}
