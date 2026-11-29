@@ -29,7 +29,23 @@ export function cefrOf(row) {
   return row?.cefr || row?.id || "B1";
 }
 
-export function levelOptionLabel(row) {
+// "Bridge" is the TOEIC Bridge (English) name for A1; other languages show A1.
+export function levelName(row, langCode = "en") {
+  const id = row.id === "Bridge" && langCode !== "en" ? row.cefr : row.id;
+  return `${id} ${row.zh}`;
+}
+
+// The level picker shows the exam of the language being learned
+// (JLPT for Japanese, TOPIK for Korean ...), not always IELTS.
+export function levelOptionLabel(row, langCode = "en") {
+  const exam = {
+    ja: `JLPT ${row.jlpt}`,
+    ko: `TOPIK ${row.topik}級`,
+    fr: `${/^C/.test(row.delf) ? "DALF" : "DELF"} ${row.delf}`,
+    es: `DELE ${row.dele}`,
+    zh: `TOCFL ${row.tocfl}級`,
+  }[langCode];
+  if (exam) return `${levelName(row, langCode)} · ${exam}`;
   if (row.id === "Bridge") return `${row.id} ${row.zh} · TOEIC Bridge ${row.toeicBridge}`;
   return `${row.id} ${row.zh} · IELTS ${row.ielts}`;
 }

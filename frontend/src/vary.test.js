@@ -6,7 +6,7 @@ import { vocabPrompt, examplePrompt, scenePrompt, examPrompt, readingPrompt, art
 import { t } from "./i18n.js";
 import { inferScene, formatClock, liveSentence } from "./story.js";
 import { pickGoogleVoice, cachedVoices } from "./tts.js";
-import { EXAMS, TUTORS, UNLOCKS, LEVELS, examItemsFor, itemLevel, levelById, levelEquivLine, levelOptionLabel, examStyleLine } from "./content.js";
+import { EXAMS, TUTORS, UNLOCKS, LEVELS, examItemsFor, itemLevel, levelById, levelEquivLine, levelName, levelOptionLabel, examStyleLine } from "./content.js";
 import { beatsOf, joinBeats, timesEstimated, sentenceRange } from "./beats.js";
 import { MASTERY_CAP, MASTERY_MIN, recordAttempt, statsFor } from "./mastery.js";
 import { attachExamMeta, attachVocabQuiz, examAnswerIndex, pickSimilar, quizAnswer, quizOptions } from "./quiz.js";
@@ -369,6 +369,29 @@ describe("exam levels", () => {
     assert.match(enLine, /TOCFL 5/);
     const jaLine = levelEquivLine(c1, "ja");
     assert.ok(jaLine.indexOf("JLPT") < jaLine.indexOf("IELTS"));
+  });
+
+  it("labels each level with the exam of the language being learned", () => {
+    const b1 = levelById("B1");
+    assert.equal(levelOptionLabel(b1, "ja"), "B1 中級 · JLPT N3");
+    assert.equal(levelOptionLabel(b1, "ko"), "B1 中級 · TOPIK 3級");
+    assert.equal(levelOptionLabel(b1, "fr"), "B1 中級 · DELF B1");
+    assert.equal(levelOptionLabel(b1, "es"), "B1 中級 · DELE B1");
+    assert.equal(levelOptionLabel(b1, "zh"), "B1 中級 · TOCFL 3級");
+    assert.equal(levelOptionLabel(b1, "en"), "B1 中級 · IELTS 4.0-5.0");
+    assert.equal(levelOptionLabel(b1), "B1 中級 · IELTS 4.0-5.0", "English stays the default");
+    assert.equal(levelOptionLabel(levelById("C1"), "fr"), "C1 高級 · DALF C1");
+    // "Bridge" is a TOEIC (English) name; other languages show plain A1.
+    const bridge = levelById("Bridge");
+    assert.equal(levelOptionLabel(bridge, "ja"), "A1 入門 · JLPT N5");
+    assert.equal(levelOptionLabel(bridge, "en"), "Bridge 入門 · TOEIC Bridge 30-60");
+    assert.equal(levelName(bridge, "ko"), "A1 入門");
+    assert.equal(levelName(bridge, "en"), "Bridge 入門");
+    for (const lang of ["en", "ja", "fr", "ko", "es", "zh"]) {
+      const labels = LEVELS.map((row) => levelOptionLabel(row, lang));
+      assert.equal(new Set(labels).size, LEVELS.length, `${lang} labels are distinct`);
+      for (const label of labels) assert.doesNotMatch(label, /undefined/);
+    }
   });
 
   it("filters fallback quizzes by level and asks C1 prompts for IELTS 7.5", () => {
