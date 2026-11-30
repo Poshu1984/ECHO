@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { adminMiddleware, assertQuota, consumeQuota, quotaLeft } from "../store.js";
-import { beginCall, concurrencyProblem, guardMode, guardReport, noteCheck, refusal, synthesizeProblem } from "../ttsGuard.js";
+import { beginCall, concurrencyProblem, guardMode, guardReport, noteCheck, noteOutcome, refusal, synthesizeProblem } from "../ttsGuard.js";
 
 const router = Router();
 // Base URL override exists only so the API tests can point at a local mock.
@@ -117,6 +117,7 @@ function guard(req, res, route, bodyProblem = null) {
     const reason = (bodyProblem ? bodyProblem() : "") || concurrencyProblem(req.auth.sub, quotaLeft(req.auth.sub, "tts"));
     noteCheck(route, reason);
     if (reason) {
+      req.ttsGuardFlag = reason;
       console.log(`[tts-guard] mode=${mode} route=${route} ${mode === "enforce" ? "refused" : "would_refuse"}=${reason}`);
       if (mode === "enforce") {
         const { status, body } = refusal(reason);
@@ -233,6 +234,10 @@ router.post("/synthesize", async (req, res) => {
       parsed = await readJsonResponse(v1Res);
     }
 
+    if (req.ttsGuardFlag) {
+      noteOutcome("synthesize", req.ttsGuardFlag, parsed.status);
+      console.log(`[tts-guard] outcome route=synthesize flagged=${req.ttsGuardFlag} google=${parsed.status}`);
+    }
     if (parsed.status !== 200) {
       res.status(parsed.status).json(parsed.body);
       return;
@@ -322,6 +327,7 @@ router.post("/synthesize-parts", async (req, res) => {
       return { status: parsed.status || 502, error: parsed.body };
     });
     const failed = results.find((r) => r.status !== 200);
+    if (req.ttsGuardFlag) noteOutcome("synthesize-parts", req.ttsGuardFlag, failed ? failed.status : 200);
     console.log(`[tts] parts=${parts.length} cached=${cached} voice=${name} ms=${Date.now() - started} status=${failed ? failed.status : 200}`);
     // Any sentence we paid Google for counts, even if another one failed.
     if (synthesized > 0) {

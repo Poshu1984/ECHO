@@ -123,6 +123,7 @@ describe("TTS guard on the API", () => {
       assert.equal(report.data.mode, "shadow");
       assert.equal(report.data.checked, 2);
       assert.deepEqual(report.data.wouldRefuse, { "synthesize:UNKNOWN_FIELD": 1 });
+      assert.deepEqual(report.data.flaggedButSucceeded, { "synthesize:UNKNOWN_FIELD": 1 }, "the mock answered 200, so this flag would have been a wrong refusal");
       assert.match(api.log(), /\[tts-guard\] mode=shadow route=synthesize would_refuse=UNKNOWN_FIELD/);
       assert.doesNotMatch(api.log(), /hello/, "logs carry no learner text");
       assert.equal((await call("GET", "/api/tts/guard-report", { token })).status, 403, "owner only");

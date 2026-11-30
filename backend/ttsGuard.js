@@ -104,7 +104,7 @@ export function concurrencyProblem(userId, quotaLeft) {
 
 // Shadow report: what enforce mode would have refused since the server
 // started (counts only).
-const report = { since: new Date().toISOString(), checked: 0, wouldRefuse: {} };
+const report = { since: new Date().toISOString(), checked: 0, wouldRefuse: {}, flaggedButSucceeded: {} };
 
 export function noteCheck(route, reason) {
   report.checked += 1;
@@ -113,8 +113,23 @@ export function noteCheck(route, reason) {
   report.wouldRefuse[key] = (report.wouldRefuse[key] || 0) + 1;
 }
 
+// What happened to a flagged request that shadow mode let through. A
+// flagged request that Google still answered with 200 is one enforce mode
+// would have wrongly refused: this must stay 0 before switching.
+export function noteOutcome(route, reason, status) {
+  if (!reason || status !== 200) return;
+  const key = `${route}:${reason}`;
+  report.flaggedButSucceeded[key] = (report.flaggedButSucceeded[key] || 0) + 1;
+}
+
 export function guardReport(mode = guardMode()) {
-  return { mode, since: report.since, checked: report.checked, wouldRefuse: { ...report.wouldRefuse } };
+  return {
+    mode,
+    since: report.since,
+    checked: report.checked,
+    wouldRefuse: { ...report.wouldRefuse },
+    flaggedButSucceeded: { ...report.flaggedButSucceeded },
+  };
 }
 
 // HTTP answer for a refused call in enforce mode.
