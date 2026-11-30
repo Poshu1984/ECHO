@@ -6,6 +6,9 @@ import { caller, freePort, startServer } from "./test-support/server.js";
 import {
   INFLIGHT_MAX, SYNTH_MAX_BYTES, beginCall, concurrencyProblem, guardMode, inflightOf, refusal, synthesizeProblem,
 } from "./ttsGuard.js";
+// The real request builder of the app's voice lab, so a frontend change that
+// would be refused shows up here.
+import { sampleRequest } from "../frontend/src/voiceLab.js";
 
 // The exact request shapes the app sends today (frontend/src/App.jsx and
 // frontend/src/voiceLab.js). None of them may ever be flagged.
@@ -13,7 +16,9 @@ const APP_SHAPES = [
   { input: { text: "Hello there." }, marks: false, voice: { languageCode: "en-US", name: "en-US-Chirp3-HD-Aoede" }, audioConfig: { audioEncoding: "MP3", speakingRate: 0.8 } },
   { ssml: `<speak>${"<mark name=\"b1\"/>word ".repeat(150)}</speak>`, marks: true, voice: { languageCode: "ja-JP", name: "ja-JP-Neural2-B" }, audioConfig: { audioEncoding: "MP3", speakingRate: 1 } },
   { input: { text: "你好" }, marks: false, voice: { languageCode: "cmn-TW", name: "cmn-TW-Wavenet-A" }, audioConfig: { audioEncoding: "MP3", speakingRate: 1.2 } },
-  { input: { text: "Hi" }, marks: false, voice: { languageCode: "en-US", name: "en-US-Studio-O" }, audioConfig: { audioEncoding: "MP3", speakingRate: 1 } },
+  sampleRequest("你好", "cmn-TW-Wavenet-A", "zh-TW", 0.8),
+  sampleRequest("你好", "cmn-CN-Wavenet-B", "zh-TW", 1),
+  sampleRequest("Hello", "en-US-Chirp3-HD-Aoede", "en-US", 1.15),
 ];
 
 describe("TTS guard checks", () => {
@@ -35,7 +40,9 @@ describe("TTS guard checks", () => {
     assert.equal(synthesizeProblem({ ...ok, input: { text: "  " } }), "EMPTY_INPUT");
     assert.equal(synthesizeProblem({ ...ok, extra: 1 }), "UNKNOWN_FIELD");
     assert.equal(synthesizeProblem({ ...ok, input: { text: "x", more: 1 } }), "UNKNOWN_FIELD");
-    assert.equal(synthesizeProblem({ ...ok, voice: { languageCode: "en-US", name: "ja-JP-Neural2-B" } }), "BAD_VOICE");
+    assert.equal(synthesizeProblem({ ...ok, voice: { languageCode: "en-US", name: "en-US-Studio-O" } }), "BAD_VOICE", "only the families the app uses");
+    assert.equal(synthesizeProblem({ ...ok, voice: { languageCode: { toString: 1 } } }), "BAD_VOICE");
+    assert.equal(synthesizeProblem({ ...ok, input: { text: { toString: 1, valueOf: 1 } } }), "EMPTY_INPUT");
     assert.equal(synthesizeProblem({ ...ok, voice: { languageCode: "english" } }), "BAD_VOICE");
     assert.equal(synthesizeProblem({ ...ok, audioConfig: { audioEncoding: "MP3", speakingRate: 9 } }), "BAD_AUDIO");
     assert.equal(synthesizeProblem({ ...ok, audioConfig: { audioEncoding: "ALAW" } }), "BAD_AUDIO");
@@ -59,9 +66,10 @@ describe("TTS guard checks", () => {
   });
 
   it("answers a refusal the app already understands", () => {
-    assert.deepEqual(refusal("QUOTA_RESERVED"), { status: 429, body: { error: "QUOTA_EXCEEDED", kind: "tts" } });
-    assert.equal(refusal("TOO_MANY_INFLIGHT").status, 503);
-    assert.equal(refusal("TOO_LONG").status, 400);
+    // "Busy", not "used up": running calls may still fail or hit the cache.
+    assert.deepEqual(refusal("QUOTA_RESERVED"), { status: 503, body: { error: "TTS_BUSY" } });
+    assert.deepEqual(refusal("TOO_MANY_INFLIGHT"), { status: 503, body: { error: "TTS_BUSY" } });
+    assert.deepEqual(refusal("TOO_LONG"), { status: 400, body: { error: "INVALID_REQUEST" } }, "no reason code to probe with");
   });
 });
 
@@ -78,7 +86,8 @@ before(async () => {
     req.on("data", (d) => { s += d; });
     req.on("end", async () => {
       google.calls += 1;
-      await new Promise((r) => setTimeout(r, 250));
+      const text = JSON.parse(s || "{}").input?.text || "";
+      await new Promise((r) => setTimeout(r, text.startsWith("slow") ? 400 : 5));
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ audioContent: Buffer.from("mp3").toString("base64") }));
     });
@@ -99,6 +108,7 @@ async function boot(mode) {
 
 const BAD = { input: { text: "hello" }, voice: { languageCode: "en-US", name: "en-US-Neural2-A" }, audioConfig: { audioEncoding: "MP3" }, extra: "x" };
 const GOOD = APP_SHAPES[0];
+const SLOW = { ...GOOD, input: { text: "slow sentence" } };
 
 describe("TTS guard on the API", () => {
   it("shadow (default): answers exactly as before and only counts what it would refuse", async () => {
@@ -116,6 +126,10 @@ describe("TTS guard on the API", () => {
       assert.match(api.log(), /\[tts-guard\] mode=shadow route=synthesize would_refuse=UNKNOWN_FIELD/);
       assert.doesNotMatch(api.log(), /hello/, "logs carry no learner text");
       assert.equal((await call("GET", "/api/tts/guard-report", { token })).status, 403, "owner only");
+      const burst = await Promise.all(Array.from({ length: 6 }, () => call("POST", "/api/tts/synthesize", { token, body: SLOW })));
+      assert.ok(burst.every((r) => r.status === 200), "shadow never refuses a burst");
+      const odd = await call("POST", "/api/tts/synthesize", { token, body: { ...GOOD, voice: { languageCode: { toString: 1 } } } });
+      assert.notEqual(odd.status, 500, "odd JSON does not crash the route");
     } finally {
       api.stop();
     }
@@ -129,13 +143,38 @@ describe("TTS guard on the API", () => {
       const bad = await call("POST", "/api/tts/synthesize", { token, body: BAD });
       assert.equal(bad.status, 400);
       assert.equal(google.calls, before, "nothing was sent to Google");
-      // Free plan: 30 calls. Ten at once may only start as many as the cap allows.
-      const burst = await Promise.all(Array.from({ length: 10 }, () => call("POST", "/api/tts/synthesize", { token, body: GOOD })));
+      // Ten at once: only as many as the per-learner cap start.
+      const burst = await Promise.all(Array.from({ length: 10 }, () => call("POST", "/api/tts/synthesize", { token, body: SLOW })));
       const ok = burst.filter((r) => r.status === 200).length;
       assert.ok(ok >= 1 && ok <= INFLIGHT_MAX, `started ${ok}`);
-      assert.ok(burst.every((r) => r.status === 200 || r.status === 503));
-      const me = await call("GET", "/api/auth/me", { token });
-      assert.equal(me.data.user.quota.ttsUsed, ok, "quota spent equals calls actually made");
+      assert.ok(burst.every((r) => r.status === 200 || (r.status === 503 && r.data.error === "TTS_BUSY")));
+      let used = (await call("GET", "/api/auth/me", { token })).data.user.quota.ttsUsed;
+      assert.equal(used, ok, "quota spent equals calls actually made");
+      // Spend down to 2 left on the free plan (30), then fire 3 at once: the
+      // third must not start, so the month's quota is never overshot.
+      while (used < 28) {
+        assert.equal((await call("POST", "/api/tts/synthesize", { token, body: GOOD })).status, 200);
+        used += 1;
+      }
+      const last = await Promise.all(Array.from({ length: 3 }, () => call("POST", "/api/tts/synthesize", { token, body: SLOW })));
+      assert.equal(last.filter((r) => r.status === 200).length, 2);
+      assert.equal((await call("GET", "/api/auth/me", { token })).data.user.quota.ttsUsed, 30, "never above the plan");
+      // The parts route goes through the same guard.
+      const parts = await call("POST", "/api/tts/synthesize-parts", { token, body: { parts: ["x"], voice: GOOD.voice, audioConfig: { speakingRate: 1 } } });
+      assert.equal(parts.status, 429, "quota used up is still reported as used up");
+    } finally {
+      api.stop();
+    }
+  });
+
+  it("off: no checks at all", async () => {
+    const { api, call, admin } = await boot("off");
+    try {
+      const token = (await call("POST", "/api/auth/register", { body: { username: "off1", password: "secret1" } })).data.token;
+      assert.equal((await call("POST", "/api/tts/synthesize", { token, body: BAD })).status, 200);
+      const report = await call("GET", "/api/tts/guard-report", { token: admin });
+      assert.equal(report.data.mode, "off");
+      assert.equal(report.data.checked, 0);
     } finally {
       api.stop();
     }

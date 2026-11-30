@@ -27,7 +27,8 @@ const VOICE_KEYS = new Set(["languageCode", "name", "ssmlGender"]);
 const AUDIO_KEYS = new Set(["audioEncoding", "speakingRate", "pitch", "volumeGainDb", "sampleRateHertz", "effectsProfileId"]);
 const ENCODINGS = new Set(["MP3", "OGG_OPUS", "LINEAR16"]);
 const LANG = /^[a-z]{2,3}-[A-Z]{2}$/;
-const VOICE_NAME = /^[a-z]{2,3}-[A-Z]{2}-[A-Za-z0-9-]{1,40}$/;
+// Same voice families as /synthesize-parts (the ones the app uses).
+export const VOICE_FAMILY = /^[a-z]{2,3}-[A-Z]{2}-(Chirp3-HD|Neural2|Wavenet|Standard)-[A-Za-z0-9]+$/;
 
 function isObject(x) {
   return Boolean(x) && typeof x === "object" && !Array.isArray(x);
@@ -40,6 +41,15 @@ function inRange(value, lo, hi) {
 // Shape check for POST /api/tts/synthesize. Returns "" when the body is
 // fine, otherwise a short reason code.
 export function synthesizeProblem(body) {
+  try {
+    return checkBody(body);
+  } catch {
+    // Odd JSON (e.g. objects where strings belong) must never crash the route.
+    return "BAD_BODY";
+  }
+}
+
+function checkBody(body) {
   if (!isObject(body)) return "BAD_BODY";
   if (Object.keys(body).some((k) => !TOP_KEYS.has(k))) return "UNKNOWN_FIELD";
   if (body.input !== undefined && (!isObject(body.input) || Object.keys(body.input).some((k) => !INPUT_KEYS.has(k)))) return "UNKNOWN_FIELD";
@@ -50,8 +60,10 @@ export function synthesizeProblem(body) {
   if (Buffer.byteLength(text, "utf8") > SYNTH_MAX_BYTES) return "TOO_LONG";
   const voice = body.voice;
   if (!isObject(voice) || Object.keys(voice).some((k) => !VOICE_KEYS.has(k))) return "BAD_VOICE";
-  if (!LANG.test(String(voice.languageCode || ""))) return "BAD_VOICE";
-  if (voice.name !== undefined && (!VOICE_NAME.test(String(voice.name)) || !String(voice.name).startsWith(`${voice.languageCode}-`))) return "BAD_VOICE";
+  if (typeof voice.languageCode !== "string" || !LANG.test(voice.languageCode)) return "BAD_VOICE";
+  // The name's own locale may differ from languageCode (the app asks for
+  // zh-TW and gets cmn-TW / cmn-CN voices), so only the name is checked.
+  if (voice.name !== undefined && (typeof voice.name !== "string" || !VOICE_FAMILY.test(voice.name))) return "BAD_VOICE";
   const audio = body.audioConfig;
   if (!isObject(audio) || Object.keys(audio).some((k) => !AUDIO_KEYS.has(k))) return "BAD_AUDIO";
   if (!ENCODINGS.has(audio.audioEncoding)) return "BAD_AUDIO";
@@ -106,8 +118,10 @@ export function guardReport(mode = guardMode()) {
 }
 
 // HTTP answer for a refused call in enforce mode.
+// QUOTA_RESERVED is "busy, try again", not "used up": the running calls may
+// fail or be served from cache and leave quota behind. The reason code is
+// logged and counted, not returned.
 export function refusal(reason) {
-  if (reason === "QUOTA_RESERVED") return { status: 429, body: { error: "QUOTA_EXCEEDED", kind: "tts" } };
-  if (reason === "TOO_MANY_INFLIGHT") return { status: 503, body: { error: "TTS_BUSY" } };
-  return { status: 400, body: { error: "INVALID_REQUEST", reason } };
+  if (reason === "QUOTA_RESERVED" || reason === "TOO_MANY_INFLIGHT") return { status: 503, body: { error: "TTS_BUSY" } };
+  return { status: 400, body: { error: "INVALID_REQUEST" } };
 }

@@ -78,12 +78,16 @@ async function postGoogle(base, key, googleBody) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), GOOGLE_TIMEOUT_MS);
   try {
-    return await fetch(url, {
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(googleBody),
       signal: ctrl.signal,
     });
+    // Read the body under the same timeout, so a stalled download can't
+    // hold a call open forever.
+    const text = await res.text();
+    return new Response(text, { status: res.status });
   } catch (error) {
     if (error?.name === "AbortError") {
       return new Response(JSON.stringify({ error: "TTS_TIMEOUT" }), { status: 504 });
@@ -103,13 +107,14 @@ async function readJsonResponse(googleRes) {
   }
 }
 
-// Runs the usage guard for one paid call. Returns a release function, or
+// Runs the usage guard for one paid call (bodyProblem is a function so off
+// mode does no checking at all). Returns a release function, or
 // null when the request was refused (enforce mode only; the response has
 // been sent). In shadow mode it only counts and logs.
-function guard(req, res, route, bodyProblem = "") {
+function guard(req, res, route, bodyProblem = null) {
   const mode = guardMode();
   if (mode !== "off") {
-    const reason = bodyProblem || concurrencyProblem(req.auth.sub, quotaLeft(req.auth.sub, "tts"));
+    const reason = (bodyProblem ? bodyProblem() : "") || concurrencyProblem(req.auth.sub, quotaLeft(req.auth.sub, "tts"));
     noteCheck(route, reason);
     if (reason) {
       console.log(`[tts-guard] mode=${mode} route=${route} ${mode === "enforce" ? "refused" : "would_refuse"}=${reason}`);
@@ -196,7 +201,7 @@ router.post("/synthesize", async (req, res) => {
       }
       throw error;
     }
-    release = guard(req, res, "synthesize", synthesizeProblem(req.body));
+    release = guard(req, res, "synthesize", () => synthesizeProblem(req.body));
     if (!release) return;
     const incoming = req.body ?? {};
     const wantMarks = Boolean(incoming.marks);
