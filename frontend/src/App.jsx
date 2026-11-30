@@ -201,7 +201,8 @@ export default function App() {
       setUser(d.user);
     } catch (error) {
       const down = !error.status || error.status >= 500;
-      setAuthErr(tr(down ? "authOffline" : "authFail"));
+      // 429 on sign-up: too many new accounts from this network today.
+      setAuthErr(tr(error.status === 429 ? "authTooMany" : down ? "authOffline" : "authFail"));
     }
   }
 

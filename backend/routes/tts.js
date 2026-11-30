@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { adminMiddleware, assertQuota, consumeQuota, quotaLeft } from "../store.js";
+import { adminMiddleware, assertQuota, consumeQuota, isFreeUser, quotaLeft } from "../store.js";
+import { costReport, decide, noteTtsChars, siteCapProblem } from "../costGuard.js";
 import { beginCall, concurrencyProblem, guardMode, guardReport, noteCheck, noteOutcome, refusal, synthesizeProblem } from "../ttsGuard.js";
 
 const router = Router();
@@ -134,6 +135,20 @@ router.get("/guard-report", adminMiddleware, (_req, res) => {
   res.json(guardReport());
 });
 
+// Owner-only: site-wide cost guard (sign-ups per address, daily TTS ceiling).
+router.get("/cost-report", adminMiddleware, (_req, res) => {
+  res.json(costReport());
+});
+
+// Site-wide daily ceiling: answered like "busy" so the app falls back to
+// the device voice instead of telling a learner their quota is gone.
+function siteCapped(req, res) {
+  req.freeUser = isFreeUser(req.auth.sub);
+  if (!decide("tts", siteCapProblem({ free: req.freeUser }))) return false;
+  res.status(503).json({ error: "TTS_BUSY" });
+  return true;
+}
+
 let statusMemo = { at: 0, body: null };
 
 router.get("/status", async (_req, res) => {
@@ -202,6 +217,7 @@ router.post("/synthesize", async (req, res) => {
       }
       throw error;
     }
+    if (siteCapped(req, res)) return;
     release = guard(req, res, "synthesize", () => synthesizeProblem(req.body));
     if (!release) return;
     const incoming = req.body ?? {};
@@ -242,6 +258,8 @@ router.post("/synthesize", async (req, res) => {
       res.status(parsed.status).json(parsed.body);
       return;
     }
+    const sent = googleBody.input?.text ?? googleBody.input?.ssml ?? "";
+    noteTtsChars(typeof sent === "string" ? sent.length : 0, { free: req.freeUser });
     try {
       consumeQuota(req.auth.sub, "tts");
     } catch (error) {
@@ -299,6 +317,7 @@ router.post("/synthesize-parts", async (req, res) => {
       }
       throw error;
     }
+    if (siteCapped(req, res)) return;
     release = guard(req, res, "synthesize-parts");
     if (!release) return;
     const started = Date.now();
@@ -320,6 +339,7 @@ router.post("/synthesize-parts", async (req, res) => {
       if (parsed.status === 200 && parsed.body?.audioContent) {
         cacheSet(cacheKey, parsed.body.audioContent);
         synthesized += 1;
+        noteTtsChars(text.length, { free: req.freeUser });
         return { status: 200, audioContent: parsed.body.audioContent };
       }
       // Google's own rate limit is not the learner's quota: report it as busy.

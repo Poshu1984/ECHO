@@ -9,6 +9,9 @@ import { seedAdmin, authMiddleware } from "./store.js";
 import { configuredKey } from "./llmModels.js";
 
 const app = express();
+// Railway puts one proxy in front of the app; trust exactly that hop so
+// req.ip is the visitor's address (used only for sign-up limits).
+app.set("trust proxy", 1);
 const port = process.env.PORT || 3000;
 const ttsConfigured = Boolean(configuredKey("GOOGLE_TTS_API_KEY"));
 const claudeConfigured = Boolean(configuredKey("ANTHROPIC_API_KEY"));
