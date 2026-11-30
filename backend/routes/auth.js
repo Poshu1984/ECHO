@@ -12,6 +12,7 @@ import {
   setUserPlan,
   PLANS,
 } from "../store.js";
+import { costMode, decide, noteSignup, signupProblem } from "../costGuard.js";
 
 const router = Router();
 
@@ -23,7 +24,12 @@ router.post("/register", async (req, res) => {
       res.status(400).json({ error: "INVALID_CREDENTIALS" });
       return;
     }
+    if (decide("signup", signupProblem(req.ip))) {
+      res.status(429).json({ error: "TOO_MANY_SIGNUPS" });
+      return;
+    }
     const user = await createUser(username, password);
+    if (costMode() !== "off") noteSignup(req.ip);
     res.json({ token: signToken(user), user: publicUser(user) });
   } catch (error) {
     if (error.message === "USERNAME_TAKEN") {
