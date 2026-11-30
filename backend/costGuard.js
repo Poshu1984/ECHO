@@ -5,8 +5,7 @@
 // COST_GUARD=enforce refuse.
 // COST_GUARD=off     no checks.
 //
-//   1. New accounts per network address (every account gets free voice quota,
-//      so unlimited sign-ups would mean unlimited free voice).
+//   1. New accounts per network address.
 //   2. A site-wide daily ceiling on characters sent to Google TTS, as a
 //      circuit breaker whatever the cause. Free accounts together may only
 //      use part of it, so free sign-ups can't silence paying learners.
