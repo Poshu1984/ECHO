@@ -62,3 +62,10 @@ describe("exam review: hear the answer in the original sentence", () => {
     }
   });
 });
+
+describe("sign-up limit message", () => {
+  it("is translated in all six interface languages", () => {
+    for (const ui of ["zh", "en", "ja", "ko", "fr", "es"]) assert.notEqual(t(ui, "authTooMany"), "authTooMany", ui);
+    for (const ui of ["ja", "ko", "fr", "es"]) assert.notEqual(t(ui, "authTooMany"), t("en", "authTooMany"), ui);
+  });
+});

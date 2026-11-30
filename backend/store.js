@@ -209,6 +209,21 @@ export function assertQuota(userId, kind) {
   return user;
 }
 
+// Free-plan learner (not paying, not the admin).
+export function isFreeUser(userId) {
+  const user = findUserById(userId);
+  return Boolean(user) && user.role !== "admin" && planOf(user) === PLANS.free;
+}
+
+// Calls left this month (Infinity for the admin, 0 for an unknown user).
+export function quotaLeft(userId, kind) {
+  const user = findUserById(userId);
+  if (!user) return 0;
+  if (user.role === "admin") return Infinity;
+  const limit = kind === "llm" ? planOf(user).llm : planOf(user).tts;
+  return Math.max(0, limit - usageOf(user)[kind]);
+}
+
 export function consumeQuota(userId, kind) {
   const user = assertQuota(userId, kind);
   if (user.role === "admin") return user;
