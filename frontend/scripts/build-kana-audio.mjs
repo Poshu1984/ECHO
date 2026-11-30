@@ -7,6 +7,7 @@
 //
 //   GOOGLE_TTS_API_KEY=... node scripts/build-kana-audio.mjs                       # hiragana
 //   KIDS_COURSE=ko-hangul GOOGLE_TTS_API_KEY=... node scripts/build-kana-audio.mjs # hangul
+//   KIDS_COURSE=en-letters GOOGLE_TTS_API_KEY=... node scripts/build-kana-audio.mjs # English ABC
 //   KANA_VOICE=ja-JP-Neural2-B node scripts/build-kana-audio.mjs                   # other voice
 //
 // The key is read from the environment only and is never printed or written.
@@ -22,6 +23,7 @@ if (!course) {
 const DEFAULT_VOICES = {
   ja: ["ja-JP-Chirp3-HD-Aoede", "ja-JP-Neural2-B"],
   ko: ["ko-KR-Chirp3-HD-Aoede", "ko-KR-Neural2-A"],
+  en: ["en-US-Chirp3-HD-Aoede", "en-US-Neural2-F"],
 };
 
 const key = process.env.GOOGLE_TTS_API_KEY || "";

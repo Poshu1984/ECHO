@@ -6,6 +6,7 @@
 // shared, so each new language is a content file plus one entry here.
 import { KANA_ROWS, KANA_TIPS, LOOKALIKES } from "./kidsHiragana.js";
 import { HANGUL_LOOKALIKES, HANGUL_ROWS, HANGUL_TIPS, hangulFileId } from "./kidsHangul.js";
+import { ABC_LOOKALIKES, ABC_ROWS, ABC_TIPS, abcFileId } from "./kidsEnglish.js";
 
 function withRows(course) {
   const all = course.rows.flatMap((row) => row.kana.map((item) => ({ ...item, row: row.id })));
@@ -49,6 +50,25 @@ export const COURSES = {
     voicePrefer: /Yuna|Sora|Google 한국의|SunHi|InJoon|Heami/i,
     text: { title: "kidsTitleKo", noVoice: "kidsNoVoiceKo", noVoiceQuiz: "kidsNoVoiceQuizKo", clearConfirm: "kidsClearConfirmKo", roman: "kidsRomanKo", name: "kidsCourseKo", done: "kidsRoundDoneKo", locked: "kidsLockedKo", clear: "kidsClearKo" },
   }),
+  "en-letters": withRows({
+    id: "en-letters",
+    lang: "en",
+    speechLang: "en-US",
+    rows: ABC_ROWS,
+    tips: ABC_TIPS,
+    lookalikes: ABC_LOOKALIKES,
+    storageKey: "echo-kids-en-letters-v1",
+    // Pip is the brand's English partner.
+    mascot: "pip",
+    hello: "ABC",
+    badge: "A",
+    audioBase: "/kids/audio/en/",
+    fileId: abcFileId,
+    // 7–12 year olds pick the lowercase letter (what they need for reading).
+    bigFace: "lower",
+    voicePrefer: /Samantha|Alex|Allison|Ava|Google US English|Aria|Jenny|Guy|Zira/i,
+    text: { title: "kidsTitleEn", noVoice: "kidsNoVoiceEn", noVoiceQuiz: "kidsNoVoiceQuizEn", clearConfirm: "kidsClearConfirmEn", roman: "kidsLowerEn", name: "kidsCourseEn", done: "kidsRoundDoneEn", locked: "kidsLockedEn", clear: "kidsClearEn" },
+  }),
 };
 
 export const COURSE_IDS = Object.keys(COURSES);
@@ -67,6 +87,13 @@ export function courseById(id) {
 
 export function itemByChar(course, ch) {
   return course.all.find((x) => x.k === ch) || null;
+}
+
+// What a quiz choice shows. Usually the letter itself; the English course
+// shows 7–12 year olds the lowercase form of the capital they heard.
+export function faceOf(course, ch, bandId) {
+  if (course?.bigFace !== "lower" || bandId !== "big") return ch;
+  return itemByChar(course, ch)?.r || ch;
 }
 
 export function rowOf(course, id) {

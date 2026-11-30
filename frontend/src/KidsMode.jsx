@@ -1,7 +1,7 @@
 import { Component, useEffect, useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { MASCOTS } from "./brandMascots.js";
-import { COURSES, COURSE_IDS, courseById, isCourseId, itemByChar, loadCoursePick, rowOf, saveCoursePick } from "./kidsCourses.js";
+import { COURSES, COURSE_IDS, courseById, faceOf, isCourseId, itemByChar, loadCoursePick, rowOf, saveCoursePick } from "./kidsCourses.js";
 import { answer, bandOf, buildQuiz, currentOf, isUnlocked, startRound, starsFor } from "./kidsQuiz.js";
 import { clearAllKids, clearProgress, loadProgress, recordRound, saveProgress, totalStars, withBand } from "./kidsProgress.js";
 import { chime, hasRecordings, hasVoice, sayIn, sayZh, stopKidsVoice } from "./kidsVoice.js";
@@ -492,10 +492,10 @@ function KidsMode({ ui, onExit }) {
                   lang={L}
                   className={`kids-choice ${wrong ? "wrong" : ""} ${right ? "right" : ""}`}
                   disabled={wrong || answered}
-                  aria-label={ch}
+                  aria-label={faceOf(course, ch, band.id)}
                   onClick={() => pick(ch)}
                 >
-                  {ch}
+                  {faceOf(course, ch, band.id)}
                 </button>
               );
             })}
