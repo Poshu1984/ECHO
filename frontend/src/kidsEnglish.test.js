@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ABC_LOOKALIKES, ABC_ROWS, ABC_TIPS } from "./kidsEnglish.js";
-import { COURSES, COURSE_IDS, courseById, faceOf, itemByChar, loadCoursePick, lookalikesIn, saveCoursePick } from "./kidsCourses.js";
+import { COURSES, COURSE_IDS, DEFAULT_COURSE, courseById, faceOf, itemByChar, loadCoursePick, lookalikesIn, saveCoursePick, showsAnswerHint } from "./kidsCourses.js";
 import { buildQuiz, isUnlocked, learnedPool, optionsFor, startRound } from "./kidsQuiz.js";
 import { KIDS_KEY, clearAllKids, clearProgress, loadProgress, recordRound, sanitizeProgress, saveProgress } from "./kidsProgress.js";
 import { audioPlan, fileFor, pickVoice } from "./kidsVoice.js";
@@ -55,10 +55,12 @@ describe("kids English letters curriculum", () => {
 
   it("phonics words start with the letter's common first sound (hard c and g, qu, short vowels)", () => {
     assert.equal(itemByChar(EN, "C").word, "cat");
-    assert.equal(itemByChar(EN, "G").word, "grapes", "hard g, not giraffe");
+    assert.equal(itemByChar(EN, "G").word, "goat", "hard g, not giraffe, no consonant cluster");
     assert.equal(itemByChar(EN, "Q").word.slice(0, 2), "qu");
-    for (const [letter, word] of [["A", "apple"], ["E", "egg"], ["O", "octopus"], ["U", "umbrella"]]) {
+    // Every vowel shows its short sound, not its letter name (no "ice cream").
+    for (const [letter, word] of [["A", "apple"], ["E", "elephant"], ["I", "insect"], ["O", "octopus"], ["U", "umbrella"]]) {
       assert.equal(itemByChar(EN, letter).word, word, `${letter}: short vowel`);
+      assert.match(ABC_TIPS[letter].zh, /短音/, `${letter} tip names the short sound`);
     }
   });
 
@@ -74,6 +76,9 @@ describe("kids English letters curriculum", () => {
     assert.match(ABC_TIPS.C.zh, /不要念成「ㄒㄧ」/);
     assert.match(ABC_TIPS.G.zh, /J/);
     assert.match(ABC_TIPS.J.zh, /G/);
+    assert.match(ABC_TIPS.L.zh, /ㄋ／ㄌ/);
+    // Word-initial b/d/g are (nearly) unaspirated: compare with p/t, don't demand voicing.
+    for (const k of ["B", "D", "G"]) assert.match(ABC_TIPS[k].zh, /不送氣/, k);
   });
 
   it("look-alikes only name letters in the course and cover the classic mix-ups", () => {
@@ -81,7 +86,8 @@ describe("kids English letters curriculum", () => {
     for (const [a, b] of ABC_LOOKALIKES) assert.ok(set.has(a) && set.has(b) && a !== b, `${a}/${b}`);
     const keys = ABC_LOOKALIKES.map((p) => p.slice().sort().join(""));
     assert.equal(new Set(keys).size, keys.length, "no duplicate pairs");
-    for (const [a, b] of [["G", "J"], ["B", "D"], ["P", "Q"], ["M", "N"], ["B", "V"], ["E", "I"]]) {
+    // L/N: the classic mix-up for Taiwanese Mandarin speakers (ㄋ/ㄌ).
+    for (const [a, b] of [["G", "J"], ["B", "D"], ["P", "Q"], ["M", "N"], ["B", "V"], ["E", "I"], ["L", "N"], ["S", "X"], ["B", "Q"], ["M", "W"]]) {
       assert.ok(lookalikesIn(EN, a).includes(b), `${a} vs ${b}`);
     }
   });
@@ -123,6 +129,12 @@ describe("kids English quiz", () => {
     assert.equal(faceOf(EN, "?", "big"), "?");
   });
 
+  it("skips the 'C = c' hint when both forms look the same", () => {
+    assert.equal(showsAnswerHint(EN, itemByChar(EN, "B")), true);
+    assert.equal(showsAnswerHint(EN, itemByChar(EN, "C")), false);
+    assert.equal(showsAnswerHint(JA, itemByChar(JA, "か")), true);
+  });
+
   it("lowercase faces of every quiz stay distinct", () => {
     const rng = seeded(3);
     for (const row of ABC_ROWS) {
@@ -149,6 +161,8 @@ describe("kids English progress (device only)", () => {
     assert.equal(new Set(COURSE_IDS.map((id) => COURSES[id].storageKey)).size, COURSE_IDS.length);
     assert.equal(JA.storageKey, KIDS_KEY, "hiragana key unchanged");
     assert.equal(courseById("en-letters").id, "en-letters");
+    assert.equal(COURSE_IDS[0], "en-letters", "English is the first course button");
+    assert.equal(DEFAULT_COURSE, "ja-hiragana", "families without a saved pick stay where they were");
   });
 
   it("keeps English stars apart; hiragana 'a' row is not English 'a' row", () => {
@@ -179,9 +193,10 @@ describe("kids English audio (no server TTS)", () => {
     assert.equal(plan.length, 52);
     assert.equal(new Set(plan.map((x) => x.file)).size, 52);
     for (const row of plan) assert.match(row.file, /^[a-z-]+\.mp3$/);
-    // The letter is spoken as its capital, which voices read as the letter name.
-    assert.ok(plan.some((x) => x.text === "A" && x.file === "a.mp3"));
-    assert.ok(plan.some((x) => x.text === "apple" && x.file === "w-a.mp3"));
+    // Letters are recorded "spelled" (SSML say-as characters), so A is "ay", not "uh".
+    assert.ok(plan.some((x) => x.text === "A" && x.file === "a.mp3" && x.spell === true));
+    assert.ok(plan.some((x) => x.text === "apple" && x.file === "w-a.mp3" && !x.spell));
+    assert.ok(audioPlan(JA).every((x) => !x.spell), "other courses unchanged");
     assert.equal(fileFor("A", { files: { A: "a.mp3" } }, EN), "/kids/audio/en/a.mp3");
     assert.equal(fileFor("A", { files: { A: "../a.mp3" } }, EN), "");
   });
@@ -191,6 +206,10 @@ describe("kids English audio (no server TTS)", () => {
     assert.equal(pickVoice(voices, EN).name, "Samantha");
     assert.equal(pickVoice([{ name: "Daniel", lang: "en-GB" }], EN).name, "Daniel", "any English voice beats none");
     assert.equal(pickVoice([{ name: "Kyoko", lang: "ja-JP" }], EN), null);
+    // Android names voices by locale, not by person: American must still win.
+    const android = [{ name: "English (United Kingdom)", lang: "en-GB" }, { name: "English (India)", lang: "en_IN" }, { name: "English (United States)", lang: "en_US" }];
+    assert.equal(pickVoice(android, EN).name, "English (United States)");
+    assert.equal(pickVoice([{ name: "Aria", lang: "en-GB" }, { name: "Plain", lang: "en-US" }], EN).name, "Plain", "American beats a liked name in another locale");
   });
 });
 
@@ -201,6 +220,13 @@ describe("kids English UI text", () => {
       assert.notEqual(t("en", key), key, `en ${key}`);
       assert.notEqual(t("en", key), t("zh", key), `en ${key} translated`);
     }
+  });
+
+  it("exit button says where it goes, and the IPA note exists", () => {
+    assert.equal(t("zh", "kidsExitHold"), "回一般版");
+    assert.match(t("zh", "kidsExitHoldSub"), /家長/);
+    assert.match(t("zh", "kidsTipIpa"), /IPA/);
+    assert.doesNotMatch(t("en", "kidsLockedEn"), /before to/);
   });
 
   it("the privacy note still lists only what is stored", () => {

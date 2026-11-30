@@ -18,12 +18,14 @@ export function kanaFileId(kana) {
 }
 
 // A letter that is also a whole word (て, め, 이, 차) is recorded once.
+// `spell` marks a single Latin letter that must be read as its letter name
+// ("A" is "ay", not the article "a"); the recording script asks for that.
 export function audioPlan(course = HIRAGANA) {
   const seen = new Set();
   return course.all.flatMap((kana) => {
     const id = course.fileId(kana);
     return [
-      { text: kana.k, file: `${id}.mp3` },
+      course.spellLetters ? { text: kana.k, file: `${id}.mp3`, spell: true } : { text: kana.k, file: `${id}.mp3` },
       { text: kana.word, file: `w-${id}.mp3` },
     ];
   }).filter((row) => (seen.has(row.text) ? false : (seen.add(row.text), true)));
@@ -37,10 +39,19 @@ export function fileFor(text, manifest, course = HIRAGANA) {
   return `${course.audioBase}${file}`;
 }
 
+// Best first: the course's exact locale with a preferred name, then any
+// voice of that exact locale (so English is American, as the tips say),
+// then a preferred name in another locale of the language, then any.
 export function pickVoice(voices, course = HIRAGANA) {
   const lang = new RegExp(`^${course.lang}(-|_|$)`, "i");
   const mine = (voices || []).filter((v) => lang.test(v?.lang || ""));
-  return mine.find((v) => course.voicePrefer.test(v.name || "")) || mine[0] || null;
+  const exact = (v) => String(v.lang || "").replace("_", "-").toLowerCase() === course.speechLang.toLowerCase();
+  const liked = (v) => course.voicePrefer.test(v.name || "");
+  return mine.find((v) => exact(v) && liked(v))
+    || mine.find(exact)
+    || mine.find(liked)
+    || mine[0]
+    || null;
 }
 
 export function pickJaVoice(voices) {

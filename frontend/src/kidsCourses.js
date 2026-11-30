@@ -4,6 +4,7 @@
 // tips, look-alike pairs, where its progress is stored on the device and
 // which device voice speaks it. Screens, quiz engine and progress code are
 // shared, so each new language is a content file plus one entry here.
+// Entry order is the order of the course buttons.
 import { KANA_ROWS, KANA_TIPS, LOOKALIKES } from "./kidsHiragana.js";
 import { HANGUL_LOOKALIKES, HANGUL_ROWS, HANGUL_TIPS, hangulFileId } from "./kidsHangul.js";
 import { ABC_LOOKALIKES, ABC_ROWS, ABC_TIPS, abcFileId } from "./kidsEnglish.js";
@@ -14,6 +15,30 @@ function withRows(course) {
 }
 
 export const COURSES = {
+  "en-letters": withRows({
+    id: "en-letters",
+    lang: "en",
+    speechLang: "en-US",
+    rows: ABC_ROWS,
+    tips: ABC_TIPS,
+    lookalikes: ABC_LOOKALIKES,
+    storageKey: "echo-kids-en-letters-v1",
+    // Pip is the brand's English partner.
+    mascot: "pip",
+    hello: "ABC",
+    badge: "A",
+    audioBase: "/kids/audio/en/",
+    fileId: abcFileId,
+    // 7–12 year olds pick the lowercase letter (what they need for reading).
+    bigFace: "lower",
+    // The learning card shows both forms ("A a"); letters are recorded by name.
+    pairCase: true,
+    spellLetters: true,
+    // Capital and lowercase look the same, so "C = c" would add nothing.
+    sameShape: "COSUVWXZ",
+    voicePrefer: /Samantha|Alex|Allison|Ava|Google US English|Aria|Jenny|Guy|Zira/i,
+    text: { title: "kidsTitleEn", noVoice: "kidsNoVoiceEn", noVoiceQuiz: "kidsNoVoiceQuizEn", clearConfirm: "kidsClearConfirmEn", roman: "kidsLowerEn", name: "kidsCourseEn", done: "kidsRoundDoneEn", locked: "kidsLockedEn", clear: "kidsClearEn" },
+  }),
   "ja-hiragana": withRows({
     id: "ja-hiragana",
     lang: "ja",
@@ -50,31 +75,14 @@ export const COURSES = {
     voicePrefer: /Yuna|Sora|Google 한국의|SunHi|InJoon|Heami/i,
     text: { title: "kidsTitleKo", noVoice: "kidsNoVoiceKo", noVoiceQuiz: "kidsNoVoiceQuizKo", clearConfirm: "kidsClearConfirmKo", roman: "kidsRomanKo", name: "kidsCourseKo", done: "kidsRoundDoneKo", locked: "kidsLockedKo", clear: "kidsClearKo" },
   }),
-  "en-letters": withRows({
-    id: "en-letters",
-    lang: "en",
-    speechLang: "en-US",
-    rows: ABC_ROWS,
-    tips: ABC_TIPS,
-    lookalikes: ABC_LOOKALIKES,
-    storageKey: "echo-kids-en-letters-v1",
-    // Pip is the brand's English partner.
-    mascot: "pip",
-    hello: "ABC",
-    badge: "A",
-    audioBase: "/kids/audio/en/",
-    fileId: abcFileId,
-    // 7–12 year olds pick the lowercase letter (what they need for reading).
-    bigFace: "lower",
-    voicePrefer: /Samantha|Alex|Allison|Ava|Google US English|Aria|Jenny|Guy|Zira/i,
-    text: { title: "kidsTitleEn", noVoice: "kidsNoVoiceEn", noVoiceQuiz: "kidsNoVoiceQuizEn", clearConfirm: "kidsClearConfirmEn", roman: "kidsLowerEn", name: "kidsCourseEn", done: "kidsRoundDoneEn", locked: "kidsLockedEn", clear: "kidsClearEn" },
-  }),
 };
 
 export const COURSE_IDS = Object.keys(COURSES);
 export const DEFAULT_COURSE = "ja-hiragana";
 export const COURSE_PICK_KEY = "echo-kids-course";
 
+// English is listed first (most families start there); the default course
+// for anyone without a saved pick stays hiragana so nobody's place moves.
 // Own keys only: "constructor" or "__proto__" from a tampered entry must not
 // count as a course.
 export function isCourseId(id) {
@@ -94,6 +102,12 @@ export function itemByChar(course, ch) {
 export function faceOf(course, ch, bandId) {
   if (course?.bigFace !== "lower" || bandId !== "big") return ch;
   return itemByChar(course, ch)?.r || ch;
+}
+
+// After a right answer 7–12 year olds see "か = ka" / "B = b"; skipped when
+// both forms look alike.
+export function showsAnswerHint(course, item) {
+  return !(course?.sameShape && course.sameShape.includes(item?.k));
 }
 
 export function rowOf(course, id) {
