@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { assertQuota, consumeQuota } from "../store.js";
+import { adminMiddleware, assertQuota, consumeQuota, quotaLeft } from "../store.js";
+import { beginCall, concurrencyProblem, guardMode, guardReport, noteCheck, refusal, synthesizeProblem } from "../ttsGuard.js";
 
 const router = Router();
 // Base URL override exists only so the API tests can point at a local mock.
@@ -102,6 +103,31 @@ async function readJsonResponse(googleRes) {
   }
 }
 
+// Runs the usage guard for one paid call. Returns a release function, or
+// null when the request was refused (enforce mode only; the response has
+// been sent). In shadow mode it only counts and logs.
+function guard(req, res, route, bodyProblem = "") {
+  const mode = guardMode();
+  if (mode !== "off") {
+    const reason = bodyProblem || concurrencyProblem(req.auth.sub, quotaLeft(req.auth.sub, "tts"));
+    noteCheck(route, reason);
+    if (reason) {
+      console.log(`[tts-guard] mode=${mode} route=${route} ${mode === "enforce" ? "refused" : "would_refuse"}=${reason}`);
+      if (mode === "enforce") {
+        const { status, body } = refusal(reason);
+        res.status(status).json(body);
+        return null;
+      }
+    }
+  }
+  return beginCall(req.auth.sub);
+}
+
+// Owner-only: what the guard has flagged since the last restart (counts).
+router.get("/guard-report", adminMiddleware, (_req, res) => {
+  res.json(guardReport());
+});
+
 let statusMemo = { at: 0, body: null };
 
 router.get("/status", async (_req, res) => {
@@ -157,6 +183,7 @@ router.get("/voices", async (req, res) => {
 });
 
 router.post("/synthesize", async (req, res) => {
+  let release = null;
   try {
     const key = requireApiKey(res);
     if (!key) return;
@@ -169,6 +196,8 @@ router.post("/synthesize", async (req, res) => {
       }
       throw error;
     }
+    release = guard(req, res, "synthesize", synthesizeProblem(req.body));
+    if (!release) return;
     const incoming = req.body ?? {};
     const wantMarks = Boolean(incoming.marks);
     const googleBody =
@@ -215,6 +244,8 @@ router.post("/synthesize", async (req, res) => {
     res.status(200).json(parsed.body);
   } catch (error) {
     res.status(500).json({ error: error.message });
+  } finally {
+    release?.();
   }
 });
 
@@ -223,6 +254,7 @@ router.post("/synthesize", async (req, res) => {
 // slowest single sentence instead of the whole passage, and every sentence
 // boundary is exact even for voices without word timepoints (Chirp 3: HD).
 router.post("/synthesize-parts", async (req, res) => {
+  let release = null;
   try {
     const key = requireApiKey(res);
     if (!key) return;
@@ -257,6 +289,8 @@ router.post("/synthesize-parts", async (req, res) => {
       }
       throw error;
     }
+    release = guard(req, res, "synthesize-parts");
+    if (!release) return;
     const started = Date.now();
     let cached = 0;
     let synthesized = 0;
@@ -303,6 +337,8 @@ router.post("/synthesize-parts", async (req, res) => {
     res.json({ parts: results.map((r) => ({ audioContent: r.audioContent })) });
   } catch (error) {
     res.status(500).json({ error: error.message });
+  } finally {
+    release?.();
   }
 });
 
