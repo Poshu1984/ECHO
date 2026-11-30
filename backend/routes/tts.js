@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { assertQuota, consumeQuota } from "../store.js";
+import { adminMiddleware, assertQuota, consumeQuota, quotaLeft } from "../store.js";
+import { beginCall, concurrencyProblem, guardMode, guardReport, noteCheck, noteOutcome, refusal, synthesizeProblem } from "../ttsGuard.js";
 
 const router = Router();
 // Base URL override exists only so the API tests can point at a local mock.
@@ -77,12 +78,16 @@ async function postGoogle(base, key, googleBody) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), GOOGLE_TIMEOUT_MS);
   try {
-    return await fetch(url, {
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(googleBody),
       signal: ctrl.signal,
     });
+    // Read the body under the same timeout, so a stalled download can't
+    // hold a call open forever.
+    const text = await res.text();
+    return new Response(text, { status: res.status });
   } catch (error) {
     if (error?.name === "AbortError") {
       return new Response(JSON.stringify({ error: "TTS_TIMEOUT" }), { status: 504 });
@@ -101,6 +106,33 @@ async function readJsonResponse(googleRes) {
     return { status: googleRes.status, body: { error: text || "Unknown error from TTS service" } };
   }
 }
+
+// Runs the usage guard for one paid call (bodyProblem is a function so off
+// mode does no checking at all). Returns a release function, or
+// null when the request was refused (enforce mode only; the response has
+// been sent). In shadow mode it only counts and logs.
+function guard(req, res, route, bodyProblem = null) {
+  const mode = guardMode();
+  if (mode !== "off") {
+    const reason = (bodyProblem ? bodyProblem() : "") || concurrencyProblem(req.auth.sub, quotaLeft(req.auth.sub, "tts"));
+    noteCheck(route, reason);
+    if (reason) {
+      req.ttsGuardFlag = reason;
+      console.log(`[tts-guard] mode=${mode} route=${route} ${mode === "enforce" ? "refused" : "would_refuse"}=${reason}`);
+      if (mode === "enforce") {
+        const { status, body } = refusal(reason);
+        res.status(status).json(body);
+        return null;
+      }
+    }
+  }
+  return beginCall(req.auth.sub);
+}
+
+// Owner-only: what the guard has flagged since the last restart (counts).
+router.get("/guard-report", adminMiddleware, (_req, res) => {
+  res.json(guardReport());
+});
 
 let statusMemo = { at: 0, body: null };
 
@@ -157,6 +189,7 @@ router.get("/voices", async (req, res) => {
 });
 
 router.post("/synthesize", async (req, res) => {
+  let release = null;
   try {
     const key = requireApiKey(res);
     if (!key) return;
@@ -169,6 +202,8 @@ router.post("/synthesize", async (req, res) => {
       }
       throw error;
     }
+    release = guard(req, res, "synthesize", () => synthesizeProblem(req.body));
+    if (!release) return;
     const incoming = req.body ?? {};
     const wantMarks = Boolean(incoming.marks);
     const googleBody =
@@ -199,6 +234,10 @@ router.post("/synthesize", async (req, res) => {
       parsed = await readJsonResponse(v1Res);
     }
 
+    if (req.ttsGuardFlag) {
+      noteOutcome("synthesize", req.ttsGuardFlag, parsed.status);
+      console.log(`[tts-guard] outcome route=synthesize flagged=${req.ttsGuardFlag} google=${parsed.status}`);
+    }
     if (parsed.status !== 200) {
       res.status(parsed.status).json(parsed.body);
       return;
@@ -215,6 +254,8 @@ router.post("/synthesize", async (req, res) => {
     res.status(200).json(parsed.body);
   } catch (error) {
     res.status(500).json({ error: error.message });
+  } finally {
+    release?.();
   }
 });
 
@@ -223,6 +264,7 @@ router.post("/synthesize", async (req, res) => {
 // slowest single sentence instead of the whole passage, and every sentence
 // boundary is exact even for voices without word timepoints (Chirp 3: HD).
 router.post("/synthesize-parts", async (req, res) => {
+  let release = null;
   try {
     const key = requireApiKey(res);
     if (!key) return;
@@ -257,6 +299,8 @@ router.post("/synthesize-parts", async (req, res) => {
       }
       throw error;
     }
+    release = guard(req, res, "synthesize-parts");
+    if (!release) return;
     const started = Date.now();
     let cached = 0;
     let synthesized = 0;
@@ -283,6 +327,7 @@ router.post("/synthesize-parts", async (req, res) => {
       return { status: parsed.status || 502, error: parsed.body };
     });
     const failed = results.find((r) => r.status !== 200);
+    if (req.ttsGuardFlag) noteOutcome("synthesize-parts", req.ttsGuardFlag, failed ? failed.status : 200);
     console.log(`[tts] parts=${parts.length} cached=${cached} voice=${name} ms=${Date.now() - started} status=${failed ? failed.status : 200}`);
     // Any sentence we paid Google for counts, even if another one failed.
     if (synthesized > 0) {
@@ -303,6 +348,8 @@ router.post("/synthesize-parts", async (req, res) => {
     res.json({ parts: results.map((r) => ({ audioContent: r.audioContent })) });
   } catch (error) {
     res.status(500).json({ error: error.message });
+  } finally {
+    release?.();
   }
 });
 
