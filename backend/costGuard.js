@@ -77,6 +77,10 @@ function prune(now) {
   }
 }
 
+// Also prune on a timer, so old addresses go even when nobody signs up.
+// unref(): the timer never keeps the process (or a test run) alive.
+setInterval(() => prune(Date.now()), HOUR).unref();
+
 export function signupProblem(ip, now = Date.now(), env = process.env) {
   const address = addressKey(ip);
   if (!address) return "";
