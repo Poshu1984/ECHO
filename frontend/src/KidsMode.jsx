@@ -4,6 +4,8 @@ import { MASCOTS } from "./brandMascots.js";
 import { COURSES, COURSE_IDS, courseById, faceOf, isCourseId, showsAnswerHint, itemByChar, loadCoursePick, rowOf, saveCoursePick } from "./kidsCourses.js";
 import { answer, bandOf, buildQuiz, currentOf, isUnlocked, startRound, starsFor } from "./kidsQuiz.js";
 import { clearAllKids, clearProgress, loadProgress, recordRound, saveProgress, totalStars, withBand } from "./kidsProgress.js";
+import { strokesFor } from "./kidsTrace.js";
+import KidsTrace from "./KidsTrace.jsx";
 import { chime, hasRecordings, hasVoice, sayIn, sayZh, stopKidsVoice } from "./kidsVoice.js";
 
 const HOLD_MS = 2000;
@@ -270,6 +272,19 @@ function KidsMode({ ui, onExit }) {
     play(first.k);
   }
 
+  // Finger tracing for the letter on the card (only courses with stroke data).
+  function openTrace() {
+    stopKidsVoice();
+    clearTimers();
+    setScreen("trace");
+  }
+
+  function backToCard() {
+    stopKidsVoice();
+    clearTimers();
+    setScreen("learn");
+  }
+
   function showKana(i) {
     setLearnAt(i);
     play(row.kana[i].k);
@@ -362,7 +377,12 @@ function KidsMode({ ui, onExit }) {
   const header = (
     <header className="kids-top">
       {screen !== "map" ? (
-        <button type="button" className="kids-round-btn" onClick={goMap} aria-label={kt("kidsBack")}>
+        <button
+          type="button"
+          className="kids-round-btn"
+          onClick={screen === "trace" ? backToCard : goMap}
+          aria-label={screen === "trace" ? kt("kidsTraceBack") : kt("kidsBack")}
+        >
           <span aria-hidden="true">←</span>
         </button>
       ) : <span className="kids-total" aria-label={`${totalStars(progress)} ${kt("kidsStars")}`}>★ {totalStars(progress)}</span>}
@@ -429,6 +449,11 @@ function KidsMode({ ui, onExit }) {
             <WordLine kana={kana} lang={L} />
             <span className="kids-gloss">{lang === "zh" ? kana.zh : kana.en}</span>
           </button>
+          {strokesFor(course, kana.k) ? (
+            <button type="button" className="kids-chip kids-trace-open" onClick={openTrace}>
+              <span aria-hidden="true">✍️</span> {kt("kidsTrace")}
+            </button>
+          ) : null}
           {!canHear ? <p className="kids-warn" role="status">{kt(course.text.noVoice)}</p> : null}
           {tip ? (
             <details className="kids-tip">
@@ -450,6 +475,34 @@ function KidsMode({ ui, onExit }) {
         </main>
       </div>
     );
+  }
+
+  if (screen === "trace") {
+    const kana = row.kana[learnAt];
+    const strokes = strokesFor(course, kana.k);
+    if (strokes) {
+      return (
+        <div className="kids-shell" data-course={course.id} data-screen="trace">
+          {header}
+          {gateView}
+          <KidsTrace
+            key={kana.k}
+            ch={kana.k}
+            strokes={strokes}
+            bandId={band.id}
+            kt={kt}
+            lang={lang}
+            L={L}
+            onSay={(text) => play(text)}
+            onSayZh={(text) => { if (!gateOpen.current) sayZh(text); }}
+            onChime={(kind) => { if (!gateOpen.current) chime(kind); }}
+            onBack={backToCard}
+            onNext={learnAt < row.kana.length - 1 ? () => { stopKidsVoice(); clearTimers(); setLearnAt(learnAt + 1); } : null}
+            mascot={<KidsMascot look="celebrate" size={72} who={course.mascot} />}
+          />
+        </div>
+      );
+    }
   }
 
   if (screen === "quiz" && round) {

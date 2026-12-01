@@ -6,6 +6,7 @@
 // shared, so each new language is a content file plus one entry here.
 // Entry order is the order of the course buttons.
 import { KANA_ROWS, KANA_TIPS, LOOKALIKES } from "./kidsHiragana.js";
+import { HIRAGANA_STROKES } from "./kidsStrokes.js";
 import { HANGUL_LOOKALIKES, HANGUL_ROWS, HANGUL_TIPS, hangulFileId } from "./kidsHangul.js";
 import { ABC_LOOKALIKES, ABC_ROWS, ABC_TIPS, abcFileId } from "./kidsEnglish.js";
 
@@ -46,6 +47,8 @@ export const COURSES = {
     rows: KANA_ROWS,
     tips: KANA_TIPS,
     lookalikes: LOOKALIKES,
+    // Finger-tracing stroke order (courses without it simply hide tracing).
+    strokes: HIRAGANA_STROKES,
     // Unchanged from the first release, so existing stars are kept.
     storageKey: "echo-kids-ja-hiragana-v1",
     mascot: "nami",
