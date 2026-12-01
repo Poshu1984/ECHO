@@ -5,6 +5,7 @@
 // which device voice speaks it. Screens, quiz engine and progress code are
 // shared, so each new language is a content file plus one entry here.
 import { KANA_ROWS, KANA_TIPS, LOOKALIKES } from "./kidsHiragana.js";
+import { HIRAGANA_STROKES } from "./kidsStrokes.js";
 import { HANGUL_LOOKALIKES, HANGUL_ROWS, HANGUL_TIPS, hangulFileId } from "./kidsHangul.js";
 
 function withRows(course) {
@@ -20,6 +21,8 @@ export const COURSES = {
     rows: KANA_ROWS,
     tips: KANA_TIPS,
     lookalikes: LOOKALIKES,
+    // Finger-tracing stroke order (courses without it simply hide tracing).
+    strokes: HIRAGANA_STROKES,
     // Unchanged from the first release, so existing stars are kept.
     storageKey: "echo-kids-ja-hiragana-v1",
     mascot: "nami",
