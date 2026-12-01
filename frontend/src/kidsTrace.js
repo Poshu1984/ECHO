@@ -13,9 +13,12 @@ export const MAX_MISSES = 3;
 const SAMPLES = 32;
 
 // Tolerances in grid units (the whole box is 100 wide).
+// `cover`: every part of the model stroke (loops, hooks) must have been
+// passed near — so skipping a loop or cutting a curve with a straight line
+// doesn't count.
 export const TOLERANCE = {
-  little: { ends: 26, mean: 15, worst: 34 },
-  big: { ends: 20, mean: 11, worst: 26 },
+  little: { ends: 26, mean: 15, worst: 34, cover: 17 },
+  big: { ends: 20, mean: 11, worst: 26, cover: 11 },
 };
 
 function dist(a, b) {
@@ -92,6 +95,33 @@ export function resample(points, n = SAMPLES) {
   return out;
 }
 
+// Farthest any point of the model stroke is from the drawn line.
+function coverGap(drawn, model) {
+  let gap = 0;
+  for (const m of model) {
+    let near = Infinity;
+    for (const d of drawn) near = Math.min(near, dist(m, d));
+    if (near > gap) gap = near;
+  }
+  return gap;
+}
+
+// Does the drawn stroke travel the same way as the model? Checked on the
+// overall start→end direction (when the stroke has one) and on which end
+// the child started from, so short dots and flicks can't be written backwards.
+function sameWay(drawn, model) {
+  const a = drawn[0];
+  const b = drawn[drawn.length - 1];
+  const s = model[0];
+  const e = model[model.length - 1];
+  const chord = dist(s, e);
+  if (chord >= 4) {
+    const dot = (b[0] - a[0]) * (e[0] - s[0]) + (b[1] - a[1]) * (e[1] - s[1]);
+    if (dot <= 0) return false;
+  }
+  return dist(a, s) + dist(b, e) <= dist(a, e) + dist(b, s);
+}
+
 function compare(drawn, model) {
   let sum = 0;
   let worst = 0;
@@ -130,18 +160,22 @@ export function judgeStroke(raw, stroke, bandId = "big") {
   const modelLine = sampleStroke(stroke);
   const modelLen = pathLength(modelLine);
   const drawnLen = pathLength(drawn);
-  const minLen = Math.min(modelLen * 0.35, 10);
+  // Dots need at least half their length; longer strokes at least 10 units.
+  const minLen = modelLen < 20 ? modelLen * 0.5 : Math.min(modelLen * 0.35, 10);
   if (drawn.length < 2 || drawnLen < Math.max(3, minLen)) return { ok: false, why: "short" };
   const a = resample(drawn);
   const m = resample(modelLine);
+  const back = [...m].reverse();
   const fwd = compare(a, m);
-  const rev = compare(a, [...m].reverse());
-  const fits = (s) => s.start <= tol.ends && s.end <= tol.ends && s.mean <= tol.mean && s.worst <= tol.worst;
-  if (fits(fwd)) return { ok: true, why: "ok", score: fwd };
-  // Only call it "reverse" when the stroke is long enough for direction to be
-  // visible and the reversed stroke clearly matches.
-  if (modelLen >= 14 && fits(rev)) return { ok: false, why: "reverse", score: fwd };
-  return { ok: false, why: "off", score: fwd };
+  const rev = compare(a, back);
+  const dense = resample(drawn, 64);
+  const gap = coverGap(dense, resample(modelLine, 64));
+  const fits = (sc) => sc.start <= tol.ends && sc.end <= tol.ends && sc.mean <= tol.mean && sc.worst <= tol.worst && gap <= tol.cover;
+  const forward = sameWay(a, m);
+  if (forward && fits(fwd)) return { ok: true, why: "ok", score: { ...fwd, gap } };
+  // Right place and shape, wrong way round.
+  if (!forward && (fits(rev) || fits(fwd))) return { ok: false, why: "reverse", score: { ...fwd, gap } };
+  return { ok: false, why: "off", score: { ...fwd, gap } };
 }
 
 // --- one tracing session for a single kana --------------------------------

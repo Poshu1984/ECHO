@@ -7,6 +7,10 @@
 // A point with a third value 1 is a sharp corner (no smoothing through it);
 // all other points are joined with a smooth curve.
 //
+// ふ: the 3rd stroke (left dot) rises from lower left to upper right, picking
+// up from the hook of the 2nd stroke. み: the 1st stroke closes a small loop
+// at the bottom left before sweeping right.
+//
 // Stroke counts follow the textbook forms children are taught:
 // き 4, さ 3, そ 1, ふ 4, ゆ 2, ら 2, り 2, を 3 (fonts sometimes join
 // strokes differently, so counts are checked in kidsTrace.test.js against an
@@ -131,7 +135,7 @@ export const HIRAGANA_STROKES = {
   "ふ": [
     [[46, 16], [56, 26]],
     [[50, 36], [58, 54], [56, 68], [44, 74]],
-    [[24, 58], [14, 74]],
+    [[14, 74], [24, 58]],
     [[74, 58], [86, 72]],
   ],
   "へ": [
@@ -149,7 +153,7 @@ export const HIRAGANA_STROKES = {
     [[50, 12], [52, 66], [46, 82], [36, 80], [36, 70], [50, 66], [66, 72], [80, 84]],
   ],
   "み": [
-    [[26, 24], [50, 22, 1], [36, 50], [26, 72], [28, 82], [38, 80], [54, 68], [72, 62], [90, 64]],
+    [[26, 24], [50, 22, 1], [36, 50], [26, 72], [24, 84], [32, 86], [38, 76], [30, 70], [44, 66], [72, 62], [90, 64]],
     [[70, 40], [62, 68], [52, 86]],
   ],
   "む": [

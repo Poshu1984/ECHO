@@ -32,6 +32,12 @@ function seeded(seed = 11) {
 const traced = (stroke) => sampleStroke(stroke, 12).map((p) => [p[0], p[1]]);
 const jitter = (pts, amp, rng) => pts.map(([x, y]) => [x + (rng() - 0.5) * 2 * amp, y + (rng() - 0.5) * 2 * amp]);
 const shift = (pts, dx, dy) => pts.map(([x, y]) => [x + dx, y + dy]);
+// Real finger drift is slow, not per-point noise: bend the line sideways
+// with a gentle wave.
+const wave = (pts, amp, cycles = 1.5) => pts.map(([x, y], i) => {
+  const t = i / Math.max(1, pts.length - 1);
+  return [x + amp * Math.sin(t * Math.PI * 2 * cycles), y + amp * Math.cos(t * Math.PI * 2 * cycles)];
+});
 const scale = (pts, k) => pts.map(([x, y]) => [50 + (x - 50) * k, 50 + (y - 50) * k]);
 
 describe("hiragana stroke data", () => {
@@ -135,7 +141,9 @@ describe("finger tracing judge", () => {
     const rng = seeded();
     for (const [ch, strokes] of Object.entries(HIRAGANA_STROKES)) {
       strokes.forEach((s, i) => {
-        assert.equal(judgeStroke(jitter(traced(s), 3, rng), s, "big").ok, true, `${ch} ${i + 1} wobbly`);
+        assert.equal(judgeStroke(jitter(traced(s), 3, rng), s, "big").ok, true, `${ch} ${i + 1} shaky`);
+        assert.equal(judgeStroke(wave(traced(s), 4), s, "big").ok, true, `${ch} ${i + 1} drifting`);
+        assert.equal(judgeStroke(wave(traced(s), 6), s, "little").ok, true, `${ch} ${i + 1} drifting (little)`);
         assert.equal(judgeStroke(scale(traced(s), 0.88), s, "big").ok, true, `${ch} ${i + 1} small`);
         assert.equal(judgeStroke(shift(traced(s), 5, -4), s, "big").ok, true, `${ch} ${i + 1} offset`);
         assert.equal(judgeStroke(jitter(shift(traced(s), 8, 6), 5, rng), s, "little").ok, true, `${ch} ${i + 1} little band`);
@@ -160,6 +168,49 @@ describe("finger tracing judge", () => {
       });
     }
     assert.ok(checked > 50);
+  });
+
+  it("never praises a backwards stroke, however short (dots and flicks too)", () => {
+    for (const [ch, strokes] of Object.entries(HIRAGANA_STROKES)) {
+      strokes.forEach((s, i) => {
+        for (const band of ["little", "big"]) {
+          const v = judgeStroke([...traced(s)].reverse(), s, band);
+          assert.equal(v.ok, false, `${ch} ${i + 1} reversed (${band})`);
+        }
+      });
+    }
+    // The short ones get the "wrong way" hint, not a generic miss.
+    for (const [ch, i] of [["お", 2], ["な", 2], ["ふ", 0], ["ふ", 2], ["ふ", 3], ["む", 2], ["や", 1], ["ら", 0]]) {
+      const s = HIRAGANA_STROKES[ch][i];
+      assert.equal(judgeStroke([...traced(s)].reverse(), s, "big").why, "reverse", `${ch} ${i + 1}`);
+    }
+  });
+
+  it("requires the loops: skipping one is not accepted (older children; big loops for all)", () => {
+    // [kana, stroke index, model point indexes that form the loop]
+    const loops = [
+      ["す", 1, [3, 4, 5, 6], false], ["な", 3, [2, 3, 4, 5], true], ["は", 2, [2, 3, 4, 5], true],
+      ["ま", 2, [2, 3, 4, 5], true], ["よ", 1, [2, 3, 4, 5], true], ["む", 1, [2, 3, 4, 5], false],
+      ["お", 1, [3, 4, 5, 6], false], ["あ", 2, [3, 4, 5], true], ["る", 0, [6, 7, 8, 9], true], ["ほ", 3, [2, 3, 4, 5], true],
+    ];
+    for (const [ch, i, drop, alsoLittle] of loops) {
+      const model = HIRAGANA_STROKES[ch][i];
+      const skipped = traced(model.filter((_, j) => !drop.includes(j)));
+      assert.equal(judgeStroke(skipped, model, "big").ok, false, `${ch} ${i + 1} loop skipped (big)`);
+      if (alsoLittle) assert.equal(judgeStroke(skipped, model, "little").ok, false, `${ch} ${i + 1} loop skipped (little)`);
+    }
+  });
+
+  it("does not accept a straight line in place of a curve", () => {
+    for (const [ch, i] of [["す", 1], ["ね", 1], ["の", 0], ["ゆ", 0], ["し", 0], ["つ", 0], ["ん", 0]]) {
+      const s = HIRAGANA_STROKES[ch][i];
+      assert.equal(judgeStroke(traced([s[0], s.at(-1)]), s, "big").ok, false, `${ch} ${i + 1}`);
+    }
+  });
+
+  it("does not accept a quick flick on a dot that is far too short", () => {
+    const dot = HIRAGANA_STROKES["や"][1];
+    assert.equal(judgeStroke([[44, 18], [46, 21]], dot, "big").ok, false);
   });
 
   it("rejects a stroke drawn in the wrong place", () => {

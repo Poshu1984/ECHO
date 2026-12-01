@@ -494,8 +494,10 @@ function KidsMode({ ui, onExit }) {
             L={L}
             onSay={(text) => play(text)}
             onSayZh={(text) => { if (!gateOpen.current) sayZh(text); }}
-            onChime={chime}
+            onChime={(kind) => { if (!gateOpen.current) chime(kind); }}
             onBack={backToCard}
+            onNext={learnAt < row.kana.length - 1 ? () => { stopKidsVoice(); clearTimers(); setLearnAt(learnAt + 1); } : null}
+            mascot={<KidsMascot look="celebrate" size={72} who={course.mascot} />}
           />
         </div>
       );
