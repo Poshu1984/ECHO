@@ -1,3 +1,4 @@
+import { lineupImg, mascotImg } from "./brandImages.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -73,6 +74,13 @@ test("listPublic: includes manifest, icons and mascots that exist on disk", () =
   assert.ok(files.includes("/manifest.webmanifest"));
   assert.ok(files.includes("/brand/logo/mark-primary.svg"), "header logo must work offline");
   assert.ok(files.some((f) => f.startsWith("/brand/mascots/")));
+  // Every picture the app shows from brandImages.js works offline (all sizes),
+  // while the heavy PNG fallbacks are not precached.
+  for (const img of [lineupImg(), ...["koto", "pip", "nami"].flatMap((w) => ["hello", "focus", "celebrate"].map((l) => mascotImg(w, l)))]) {
+    for (const part of img.srcSet.split(", ")) assert.ok(files.includes(part.split(" ")[0]), `${part} is precached`);
+    assert.ok(!files.includes(img.src), `${img.src} fallback is not precached`);
+  }
+  assert.ok(files.includes("/brand/mascots/koto-hello.svg"), "SVG mascots still precached");
   assert.ok(!files.some((f) => f.endsWith(".md")));
   const manifest = JSON.parse(readFileSync(new URL("../public/manifest.webmanifest", import.meta.url)));
   for (const icon of manifest.icons) assert.ok(files.includes(icon.src), `manifest icon ${icon.src} is precached`);
