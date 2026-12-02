@@ -197,7 +197,7 @@ describe("kids progress (device only)", () => {
       rows: { a: { stars: 9, plays: 2, note: "x" }, evil: { stars: 3 } },
       kana: { "あ": { hit: 2, miss: -1, extra: 1 }, "<script>": { hit: 1 } },
     });
-    assert.deepEqual(clean, { v: 1, band: "little", rows: { a: { stars: 3, plays: 2 } }, kana: { "あ": { hit: 2, miss: 0 } } });
+    assert.deepEqual(clean, { v: 1, band: "little", rows: { a: { stars: 3, plays: 2 } }, kana: { "あ": { hit: 2, miss: 0 } }, traced: {} });
     assert.equal(sanitizeProgress({ band: "adult" }).band, "");
   });
 

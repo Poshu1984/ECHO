@@ -34,7 +34,7 @@ function arrowAt(stroke) {
 
 const asLine = (pts) => pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
 
-export default function KidsTrace({ ch, strokes, bandId, kt, lang, L, onSay, onSayZh, onChime, onBack, onNext, mascot }) {
+export default function KidsTrace({ ch, strokes, bandId, kt, lang, L, onSay, onSayZh, onChime, onBack, onNext, onDone, mascot }) {
   const paths = useMemo(() => strokes.map((s) => strokePath(s)), [strokes]);
   const [st, setSt] = useState(() => traceStart(strokes));
   const [msg, setMsg] = useState("");
@@ -103,8 +103,15 @@ export default function KidsTrace({ ch, strokes, bandId, kt, lang, L, onSay, onS
     redraw();
   }
 
+  // The letter is done: tell the parent screen (it keeps the sticker) and
+  // celebrate a brand-new sticker by name.
+  function doneMessage() {
+    const isNew = onDone ? onDone(ch) === true : false;
+    return isNew ? fill(kt("kidsStickerNew"), { ch }) : kt("kidsTraceDone");
+  }
+
   function finish(helpedLast) {
-    setMsg(kt("kidsTraceDone"));
+    setMsg(doneMessage());
     setTone("ok");
     onChime("ok");
     onSay(ch);
@@ -163,7 +170,7 @@ export default function KidsTrace({ ch, strokes, bandId, kt, lang, L, onSay, onS
     setSt(next);
     playDemo(at, at + 1);
     if (next.finished) {
-      setMsg(kt("kidsTraceDone"));
+      setMsg(doneMessage());
       setTone("ok");
       onChime("ok");
       onSay(ch);
