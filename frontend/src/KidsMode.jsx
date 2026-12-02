@@ -5,10 +5,10 @@ import { COURSES, COURSE_IDS, courseById, faceOf, isCourseId, showsAnswerHint, i
 import { answer, bandOf, buildQuiz, currentOf, isUnlocked, startRound, starsFor } from "./kidsQuiz.js";
 import { clearAllKids, clearProgress, loadProgress, recordRound, saveProgress, totalStars, withBand } from "./kidsProgress.js";
 import { strokesFor } from "./kidsTrace.js";
+import { HOLD_MS, holdOutcome } from "./kidsHold.js";
 import KidsTrace from "./KidsTrace.jsx";
 import { chime, hasRecordings, hasVoice, sayIn, sayZh, stopKidsVoice } from "./kidsVoice.js";
 
-const HOLD_MS = 2000;
 // Spoken to children who can't read yet; always Chinese (the native-language
 // side of this course), whatever the screen language is.
 const SAY_LISTEN = "聽聲音，點出對的字";
@@ -85,20 +85,34 @@ function WordLine({ kana, lang }) {
   );
 }
 
-function HoldButton({ label, sub, hint, onDone }) {
+function HoldButton({ label, sub, more, hint, onDone }) {
   const [pct, setPct] = useState(0);
+  const [nudge, setNudge] = useState(false);
   const timer = useRef(null);
+  const nudgeTimer = useRef(null);
   const started = useRef(0);
   const stop = () => {
     if (timer.current) cancelAnimationFrame(timer.current);
     timer.current = null;
     setPct(0);
   };
+  // Let go early: say "keep holding" instead of silently doing nothing.
+  const release = () => {
+    if (!timer.current) return;
+    const outcome = holdOutcome(performance.now() - started.current);
+    stop();
+    if (outcome === "tooShort") {
+      setNudge(true);
+      clearTimeout(nudgeTimer.current);
+      nudgeTimer.current = setTimeout(() => setNudge(false), 2500);
+    }
+  };
   const tick = () => {
     const p = Math.min(1, (performance.now() - started.current) / HOLD_MS);
     setPct(p);
     if (p >= 1) {
       stop();
+      setNudge(false);
       onDone();
       return;
     }
@@ -109,24 +123,32 @@ function HoldButton({ label, sub, hint, onDone }) {
     started.current = performance.now();
     timer.current = requestAnimationFrame(tick);
   };
-  useEffect(() => () => { if (timer.current) cancelAnimationFrame(timer.current); }, []);
+  useEffect(() => () => {
+    if (timer.current) cancelAnimationFrame(timer.current);
+    clearTimeout(nudgeTimer.current);
+  }, []);
   return (
     <button
       type="button"
-      className="kids-hold"
+      className={`kids-hold ${nudge ? "nudge" : ""}`}
       aria-label={sub ? `${label}（${sub}）` : label}
       title={hint}
-      onPointerDown={start}
-      onPointerUp={stop}
-      onPointerLeave={stop}
+      onPointerDown={(e) => {
+        // Keep receiving this finger's events even if it slides a little off
+        // the small button while holding.
+        try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+        start();
+      }}
+      onPointerUp={release}
       onPointerCancel={stop}
+      onLostPointerCapture={release}
       onContextMenu={(e) => e.preventDefault()}
       onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); start(); } }}
-      onKeyUp={(e) => { if (e.key === "Enter" || e.key === " ") stop(); }}
+      onKeyUp={(e) => { if (e.key === "Enter" || e.key === " ") release(); }}
       style={{ "--hold": pct }}
     >
       <span aria-hidden="true">↩</span>
-      <span className="kids-hold-label">{label}{sub ? <small className="kids-hold-sub">{sub}</small> : null}</span>
+      <span className="kids-hold-label">{label}{sub ? <small className="kids-hold-sub" aria-live="polite">{nudge && more ? more : sub}</small> : null}</span>
     </button>
   );
 }
@@ -387,7 +409,7 @@ function KidsMode({ ui, onExit }) {
         </button>
       ) : <span className="kids-total" aria-label={`${totalStars(progress)} ${kt("kidsStars")}`}>★ {totalStars(progress)}</span>}
       <h1 className="kids-title">{progress.band ? kt(course.text.title) : kt("kidsEntry")}</h1>
-      <HoldButton label={kt("kidsExitHold")} sub={kt("kidsExitHoldSub")} hint={kt("kidsExitHint")} onDone={() => askParent(() => { stopKidsVoice(); onExit(); })} />
+      <HoldButton label={kt("kidsExitHold")} sub={kt("kidsExitHoldSub")} more={kt("kidsExitHoldMore")} hint={kt("kidsExitHint")} onDone={() => askParent(() => { stopKidsVoice(); onExit(); })} />
       {screen !== "map" && note ? <p className="kids-note kids-note-top" role="status">{note}</p> : null}
     </header>
   );
