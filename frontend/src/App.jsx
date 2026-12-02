@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, clearSession, loadUser, setSession } from "./api.js";
+import { shouldDropSession } from "./pwa/net.js";
+import { useOnline } from "./pwa/useOnline.js";
 import { t } from "./i18n.js";
 import { armAudio, cachedVoices, createCloudAudio, joinCloudParts, listDeviceVoices, pickGoogleVoice, settleAudioRoute, speakOnDevice, stopDeviceSpeech } from "./tts.js";
 import {
@@ -96,6 +98,7 @@ export default function App() {
   const [nodes, setNodes] = useState([]);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [installHint, setInstallHint] = useState(false);
+  const online = useOnline();
   const [voiceWait, setVoiceWait] = useState(false);
   const [trackId, setTrackId] = useState("");
   const beat = useBeatAudio();
@@ -155,7 +158,12 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (!user) return;
-    api.me().then((d) => setUser(d.user)).catch(() => { clearSession(); setUser(null); });
+    api.me().then((d) => setUser(d.user)).catch((error) => {
+      // Offline or a restarting backend must not sign the learner out.
+      if (!shouldDropSession(error)) return;
+      clearSession();
+      setUser(null);
+    });
   }, []);
 
   useEffect(() => {
@@ -201,6 +209,8 @@ export default function App() {
       setUser(d.user);
     } catch (error) {
       const down = !error.status || error.status >= 500;
+      // The offline notice above the form already explains this case.
+      if (down && !navigator.onLine) return;
       // 429 on sign-up: too many new accounts from this network today.
       setAuthErr(tr(error.status === 429 ? "authTooMany" : down ? "authOffline" : "authFail"));
     }
@@ -468,7 +478,7 @@ export default function App() {
         await playTokens(`chat-${next.length}`, p.reply, tm.tokens, 0, null);
       } catch { /* TTS must not look like a chat outage */ }
     } catch {
-      setErr(tr("chatFail"));
+      setErr(tr(online ? "chatFail" : "offlineAction"));
       busyRef.current = false;
       setBusy(false);
     }
@@ -526,7 +536,7 @@ export default function App() {
       await playPassageFrom(0, null, packed);
     } catch {
       const packed = openPassage(fallbackPassage(lang.code));
-      setErr(tr("genFallback"));
+      setErr(tr(online ? "genFallback" : "offlineFallback"));
       try { await playPassageFrom(0, null, packed); } catch { /* ignore */ }
     } finally {
       setBusy(false);
@@ -602,7 +612,7 @@ export default function App() {
       const g = greetOf(lang.code);
       const tokens = beatsOf(g.text, lang.code);
       setMsgs([{ role: "ai", text: g.text, native: g.zh, tokens }]);
-      setErr(tr("genFallback"));
+      setErr(tr(online ? "genFallback" : "offlineFallback"));
       busyRef.current = false;
       setBusy(false);
       try { await playTokens("chat-0", g.text, tokens, 0, null); } catch { /* ignore */ }
@@ -731,7 +741,7 @@ export default function App() {
   function noteLlmFallback(err, manual) {
     if (!manual) return;
     if (err?.code === "LLM_SKIP" || err?.status === 429) return;
-    setErr(tr("genFallback"));
+    setErr(tr(online ? "genFallback" : "offlineFallback"));
   }
 
   function resetDrill() {
@@ -945,7 +955,7 @@ export default function App() {
       if (speak?.text) await playLine(speak.id, speak.text, speak.code);
     } catch {
       setTranslateItem(null);
-      setErr(tr("lookupFail"));
+      setErr(tr(online ? "lookupFail" : "offlineLookup"));
     } finally {
       setBusy(false);
     }
@@ -1006,6 +1016,7 @@ export default function App() {
           </div>
           <img src="/brand/mascots/lingostep-lineup.png" alt="" className="brand-lineup mx-auto" />
           <p className="slogan">{tr("tag")}</p>
+          {!online && <p role="status" className="offline-banner mt-3">{tr("offlineLogin")}</p>}
           <h1 className="text-2xl mt-3 text-center">{authMode === "login" ? tr("login") : tr("register")}</h1>
           <label className="block mt-4 text-sm text-[var(--mute)]">{tr("username")}
             <input value={handle} onChange={(e) => setHandle(e.target.value)} className="field mt-1" />
@@ -1149,6 +1160,7 @@ export default function App() {
           {tr("logout")}
         </button>
       </header>
+      {!online && <p role="status" className="offline-banner">{tr("offlineBanner")}</p>}
       <nav className="app-nav">
         {nav.map((n) => {
           const closed = ["vocab", "examples", "scenes", "exams"].includes(n.id) && !canAccess(user, n.id);
