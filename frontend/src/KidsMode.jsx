@@ -204,6 +204,14 @@ function KidsMode({ ui, onExit }) {
     saveProgress(progress, undefined, course);
   }, [progress, course]);
   useEffect(() => () => { stopKidsVoice(); timers.current.forEach(clearTimeout); }, []);
+  // Every new screen starts at the top (e.g. the sticker page opened from
+  // the bottom of the map).
+  useEffect(() => {
+    try {
+      window.scrollTo?.(0, 0);
+      document.querySelectorAll(".kids-shell, .kids-main").forEach((el) => { el.scrollTop = 0; });
+    } catch { /* ignore */ }
+  }, [screen]);
   useEffect(() => {
     let gone = false;
     setRecorded(false);
@@ -513,7 +521,7 @@ function KidsMode({ ui, onExit }) {
 
   if (screen === "stickers") {
     return (
-      <div className="kids-shell" data-screen="stickers">
+      <div className="kids-shell" data-course={course.id} data-screen="stickers">
         {header}
         {gateView}
         <main className="kids-main kids-center">
