@@ -1501,7 +1501,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 .kids-word .hit { color: var(--ls-wine); text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 6px; }
 .kids-gloss { font-size: 15px; color: var(--ls-muted); }
 .kids-tip { max-width: 440px; width: 100%; background: rgba(255, 255, 255, 0.6); border-radius: 16px; padding: 8px 14px; text-align: left; font-size: 14px; color: var(--ls-ink); }
-.kids-tip summary { min-height: 36px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.kids-tip summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
 .kids-tip p { margin: 4px 0 6px; }
 .kids-row-btns { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
 .kids-go {
@@ -1602,7 +1602,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 .answer-sentence-play { margin-top: 8px; min-height: 44px; width: 100%; }
 
 /* Kids mode · letter course picker and hangul letter breakdown */
-.kids-courses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; }
+.kids-courses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
 .kids-course {
   display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px 12px;
   border: 3px solid transparent; border-radius: 20px; background: rgba(255, 255, 255, 0.6); color: var(--kids-ink);
@@ -1624,6 +1624,24 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 .kids-jamo .part.silent { opacity: 0.55; flex-direction: column; gap: 0; line-height: 1; }
 .kids-jamo .part.silent small { font-size: 10px; font-weight: 700; margin-top: 2px; }
 .kids-parent-small { font-size: 13px; opacity: 0.8; }
+@media (max-width: 520px) {
+  /* Three courses side by side on a phone: badge on top, name and stars below.
+     (After the base .kids-course rules so these win.) */
+  .kids-course { flex-direction: column; justify-content: center; gap: 4px; padding: 8px 4px; text-align: center; font-size: 15px; }
+  .kids-course-name { white-space: normal; overflow-wrap: anywhere; }
+  .kids-course-stars { margin-left: 0; }
+}
+/* Each course has its own colour, taken from its partner character
+   (Pip purple for English, Koto lime for Korean, Nami orange for Japanese). */
+.kids-shell[data-course="ko-hangul"] { --kids-bg: #E9F7B5; }
+.kids-shell[data-course="ja-hiragana"] { --kids-bg: #FFD6C2; }
+.kids-kana-big.pair { font-size: min(30vw, 120px); }
+.kids-kana-pair { display: inline-flex; align-items: baseline; gap: 0.12em; }
+.kids-kana-low { font-size: 0.72em; opacity: 0.85; }
+.kids-hold-sub { display: block; font-size: 10px; font-weight: 600; opacity: 0.75; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .kids-kana-big.pair { font-size: 72px; }
+}
 
 /* Kids mode · finger tracing */
 .kids-trace-open { margin: 0; min-height: 52px; padding: 0 20px; font-size: 18px; display: inline-flex; align-items: center; gap: 6px; }

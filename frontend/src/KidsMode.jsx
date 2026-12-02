@@ -1,7 +1,7 @@
 import { Component, useEffect, useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { MASCOTS } from "./brandMascots.js";
-import { COURSES, COURSE_IDS, courseById, isCourseId, itemByChar, loadCoursePick, rowOf, saveCoursePick } from "./kidsCourses.js";
+import { COURSES, COURSE_IDS, courseById, faceOf, isCourseId, showsAnswerHint, itemByChar, loadCoursePick, rowOf, saveCoursePick } from "./kidsCourses.js";
 import { answer, bandOf, buildQuiz, currentOf, isUnlocked, startRound, starsFor } from "./kidsQuiz.js";
 import { clearAllKids, clearProgress, loadProgress, recordRound, saveProgress, totalStars, withBand } from "./kidsProgress.js";
 import { strokesFor } from "./kidsTrace.js";
@@ -85,7 +85,7 @@ function WordLine({ kana, lang }) {
   );
 }
 
-function HoldButton({ label, hint, onDone }) {
+function HoldButton({ label, sub, hint, onDone }) {
   const [pct, setPct] = useState(0);
   const timer = useRef(null);
   const started = useRef(0);
@@ -114,7 +114,7 @@ function HoldButton({ label, hint, onDone }) {
     <button
       type="button"
       className="kids-hold"
-      aria-label={label}
+      aria-label={sub ? `${label}（${sub}）` : label}
       title={hint}
       onPointerDown={start}
       onPointerUp={stop}
@@ -125,8 +125,8 @@ function HoldButton({ label, hint, onDone }) {
       onKeyUp={(e) => { if (e.key === "Enter" || e.key === " ") stop(); }}
       style={{ "--hold": pct }}
     >
-      <span aria-hidden="true">⏻</span>
-      <span className="kids-hold-label">{label}</span>
+      <span aria-hidden="true">↩</span>
+      <span className="kids-hold-label">{label}{sub ? <small className="kids-hold-sub">{sub}</small> : null}</span>
     </button>
   );
 }
@@ -386,19 +386,19 @@ function KidsMode({ ui, onExit }) {
           <span aria-hidden="true">←</span>
         </button>
       ) : <span className="kids-total" aria-label={`${totalStars(progress)} ${kt("kidsStars")}`}>★ {totalStars(progress)}</span>}
-      <h1 className="kids-title">{kt(course.text.title)}</h1>
-      <HoldButton label={kt("kidsExitHold")} hint={kt("kidsExitHint")} onDone={() => askParent(() => { stopKidsVoice(); onExit(); })} />
+      <h1 className="kids-title">{progress.band ? kt(course.text.title) : kt("kidsEntry")}</h1>
+      <HoldButton label={kt("kidsExitHold")} sub={kt("kidsExitHoldSub")} hint={kt("kidsExitHint")} onDone={() => askParent(() => { stopKidsVoice(); onExit(); })} />
       {screen !== "map" && note ? <p className="kids-note kids-note-top" role="status">{note}</p> : null}
     </header>
   );
 
   if (!progress.band) {
     return (
-      <div className="kids-shell" data-screen="band">
+      <div className="kids-shell" data-course={course.id} data-screen="band">
         {header}
         {gateView}
         <main className="kids-main kids-center">
-          <KidsMascot look="hello" size={140} who={course.mascot} />
+          <KidsMascot look="hello" size={140} who="koto" />
           <h2 className="kids-h2">{kt("kidsBandAsk")}</h2>
           <div className="kids-band-grid">
             <button type="button" className="kids-band" onClick={() => chooseBand("little")}>
@@ -421,13 +421,13 @@ function KidsMode({ ui, onExit }) {
     const tip = course.tips[kana.k];
     const last = learnAt >= row.kana.length - 1;
     return (
-      <div className="kids-shell" data-screen="learn">
+      <div className="kids-shell" data-course={course.id} data-screen="learn">
         {header}
         {gateView}
         <main className="kids-main kids-center">
           <p className="kids-step" aria-live="polite">{row.label} · {learnAt + 1} / {row.kana.length}</p>
-          <button type="button" className="kids-kana-big" lang={L} onClick={() => play(kana.k)} aria-label={`${kana.k}（${kana.r}）`}>
-            {kana.k}
+          <button type="button" className={`kids-kana-big ${course.pairCase ? "pair" : ""}`} lang={L} onClick={() => play(kana.k)} aria-label={`${kana.k}（${kana.r}）`}>
+            {course.pairCase ? <span className="kids-kana-pair">{kana.k}<span className="kids-kana-low">{kana.r}</span></span> : kana.k}
           </button>
           {band.romaji && kana.jamo ? (
             <p className="kids-jamo" lang={L} aria-label={`${kt("kidsJamo")}：${kana.jamo.join(" + ")}（${kana.r}）${kana.jamo[0] === "ㅇ" ? `，ㅇ ${kt("kidsSilent")}` : ""}`}>
@@ -443,7 +443,7 @@ function KidsMode({ ui, onExit }) {
               <span className="kids-romaji kids-romaji-side" lang="en" title={kt(course.text.roman)}>{kana.r}</span>
             </p>
           ) : null}
-          {band.romaji && !kana.jamo ? <p className="kids-romaji" title={kt(course.text.roman)}>{kana.r}</p> : null}
+          {band.romaji && !kana.jamo && !course.pairCase ? <p className="kids-romaji" title={kt(course.text.roman)}>{kana.r}</p> : null}
           <button type="button" className="kids-pic" onClick={() => play(kana.word)} aria-label={`${kana.word}（${lang === "zh" ? kana.zh : kana.en}）`}>
             <span className="kids-emoji" aria-hidden="true">{kana.pic}</span>
             <WordLine kana={kana} lang={L} />
@@ -459,6 +459,7 @@ function KidsMode({ ui, onExit }) {
             <details className="kids-tip">
               <summary>{kt("kidsTipTitle")}</summary>
               <p>{tip[lang]}</p>
+              {course.lang === "en" ? <p className="kids-parent-small">{kt("kidsTipIpa")}</p> : null}
             </details>
           ) : null}
           <div className="kids-row-btns">
@@ -481,7 +482,7 @@ function KidsMode({ ui, onExit }) {
     const strokes = strokesFor(course, kana.k);
     if (strokes) {
       return (
-        <div className="kids-shell" data-screen="trace">
+        <div className="kids-shell" data-course={course.id} data-screen="trace">
           {header}
           {gateView}
           <KidsTrace
@@ -511,7 +512,7 @@ function KidsMode({ ui, onExit }) {
     const asked = Math.min(round.at + (answered ? 0 : 1), round.queue.length);
     const target = itemByChar(course, shown.target);
     return (
-      <div className="kids-shell" data-screen="quiz">
+      <div className="kids-shell" data-course={course.id} data-screen="quiz">
         {header}
         {gateView}
         <main className="kids-main kids-center">
@@ -545,17 +546,17 @@ function KidsMode({ ui, onExit }) {
                   lang={L}
                   className={`kids-choice ${wrong ? "wrong" : ""} ${right ? "right" : ""}`}
                   disabled={wrong || answered}
-                  aria-label={ch}
+                  aria-label={faceOf(course, ch, band.id)}
                   onClick={() => pick(ch)}
                 >
-                  {ch}
+                  {faceOf(course, ch, band.id)}
                 </button>
               );
             })}
           </div>
           <p className={`kids-feedback ${feedback}`} role="status" aria-live="polite">
             {feedback === "ok" ? kt("kidsGreat") : feedback === "again" ? kt("kidsTryAgain") : " "}
-            {answered && band.romaji && target ? <span className="kids-romaji-inline"> {target.k} = {target.r}</span> : null}
+            {answered && band.romaji && target && showsAnswerHint(course, target) ? <span className="kids-romaji-inline"> {target.k} = {target.r}</span> : null}
           </p>
           {!canHear ? <p className="kids-warn" role="status">{kt(course.text.noVoiceQuiz)}</p> : null}
         </main>
@@ -567,7 +568,7 @@ function KidsMode({ ui, onExit }) {
     const stars = progress.rows[rowId]?.stars || 0;
     const next = nextRowId();
     return (
-      <div className="kids-shell" data-screen="done">
+      <div className="kids-shell" data-course={course.id} data-screen="done">
         {header}
         {gateView}
         <main className="kids-main kids-center">
@@ -584,7 +585,7 @@ function KidsMode({ ui, onExit }) {
   }
 
   return (
-    <div className="kids-shell" data-screen="map">
+    <div className="kids-shell" data-course={course.id} data-screen="map">
       {header}
       {gateView}
       <main className="kids-main">
@@ -599,7 +600,7 @@ function KidsMode({ ui, onExit }) {
             >
               <span className="kids-course-badge" lang={COURSES[id].lang} aria-hidden="true">{COURSES[id].badge}</span>
               <span className="kids-course-name">{kt(COURSES[id].text.name)}</span>
-              {id === courseId ? null : <span className="kids-course-stars" aria-hidden="true">★ {totalStars(loadProgress(undefined, COURSES[id]))}</span>}
+              <span className="kids-course-stars" aria-hidden="true">★ {id === courseId ? totalStars(progress) : totalStars(loadProgress(undefined, COURSES[id]))}</span>
             </button>
           ))}
         </div>
