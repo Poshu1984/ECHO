@@ -18,6 +18,7 @@ import { BeatLine, LearnLangContext, useBeatAudio } from "./karaoke.jsx";
 import { StoryStage } from "./storyStage.jsx";
 import { VoiceLab } from "./VoiceLab.jsx";
 import KidsMode from "./KidsMode.jsx";
+import { lineupImg, mascotImg } from "./brandImages.js";
 import { chirpVoiceFor, sampleRequest } from "./voiceLab.js";
 import { segmentsFor, timesFromParts } from "./audioParts.js";
 import { partnerFor } from "./storyDirector.js";
@@ -1011,10 +1012,10 @@ export default function App() {
       <div className="app-shell is-auth items-center justify-center">
         <form onSubmit={submitAuth} className="panel w-full max-w-md p-5 flex flex-col min-h-0 my-auto">
           <div className="brand-login-lockup">
-            <img src="/brand/logo/mark-primary.svg" alt="" className="brand-seal brand-seal-lg" />
+            <img src="/brand/logo/mark-primary.svg" alt="" width={64} height={64} className="brand-seal brand-seal-lg" />
             <span className="brand-name brand-name-lg">ECHO</span>
           </div>
-          <img src="/brand/mascots/lingostep-lineup.png" alt="" className="brand-lineup mx-auto" />
+          <img {...lineupImg()} alt="" className="brand-lineup mx-auto" decoding="async" />
           <p className="slogan">{tr("tag")}</p>
           {!online && <p role="status" className="offline-banner mt-3">{tr("offlineLogin")}</p>}
           <h1 className="text-2xl mt-3 text-center">{authMode === "login" ? tr("login") : tr("register")}</h1>
@@ -1141,7 +1142,7 @@ export default function App() {
     <div className="app-shell">
       {voiceWait && <p role="status" className="voice-wait">{tr("voiceLoading")}</p>}
       <header className="panel app-header">
-        <img src="/brand/logo/mark-primary.svg" alt="" className="brand-seal brand-seal-sm shrink-0" />
+        <img src="/brand/logo/mark-primary.svg" alt="" width={46} height={46} className="brand-seal brand-seal-sm shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="brand-lockup">
             <span className="brand-name">ECHO</span>
@@ -1153,7 +1154,7 @@ export default function App() {
           </div>
         </div>
         <button type="button" className="btn btn-kids shrink-0" onClick={() => { resetTrack(); stopMic(); closeMicStream(); setKidsOpen(true); }}>
-          <img src="/brand/mascots/nami-hello.svg" alt="" aria-hidden="true" />
+          <img src="/brand/mascots/nami-hello.svg" alt="" aria-hidden="true" width={30} height={34} />
           <span>{tr("kidsEntry")}</span>
         </button>
         <button className="btn btn-ghost shrink-0" style={{ minHeight: 44, padding: "0 12px" }} onClick={() => { resetTrack(); stopMic(); clearSession(); setUser(null); }}>
@@ -1279,7 +1280,7 @@ export default function App() {
             <div className="scroll-pane space-y-3 mt-3">
               {msgs.length === 0 && (
                 <div className="empty-pane">
-                  <img className="chat-mascot" src={`/brand/mascots/${partnerFor(lang.code)}-hello.png`} alt="" />
+                  <img className="chat-mascot" {...mascotImg(partnerFor(lang.code), "hello", "(max-height: 700px) 96px, 132px")} alt="" decoding="async" />
                   <button className="btn btn-accent w-full max-w-sm" disabled={busy} onClick={startChat}>{busy ? "…" : tr("startChat")}</button>
                 </div>
               )}
