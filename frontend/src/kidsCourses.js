@@ -4,8 +4,11 @@
 // tips, look-alike pairs, where its progress is stored on the device and
 // which device voice speaks it. Screens, quiz engine and progress code are
 // shared, so each new language is a content file plus one entry here.
+// Entry order is the order of the course buttons.
 import { KANA_ROWS, KANA_TIPS, LOOKALIKES } from "./kidsHiragana.js";
+import { HIRAGANA_STROKES } from "./kidsStrokes.js";
 import { HANGUL_LOOKALIKES, HANGUL_ROWS, HANGUL_TIPS, hangulFileId } from "./kidsHangul.js";
+import { ABC_LOOKALIKES, ABC_ROWS, ABC_TIPS, abcFileId } from "./kidsEnglish.js";
 
 function withRows(course) {
   const all = course.rows.flatMap((row) => row.kana.map((item) => ({ ...item, row: row.id })));
@@ -13,6 +16,30 @@ function withRows(course) {
 }
 
 export const COURSES = {
+  "en-letters": withRows({
+    id: "en-letters",
+    lang: "en",
+    speechLang: "en-US",
+    rows: ABC_ROWS,
+    tips: ABC_TIPS,
+    lookalikes: ABC_LOOKALIKES,
+    storageKey: "echo-kids-en-letters-v1",
+    // Pip is the brand's English partner.
+    mascot: "pip",
+    hello: "ABC",
+    badge: "A",
+    audioBase: "/kids/audio/en/",
+    fileId: abcFileId,
+    // 7–12 year olds pick the lowercase letter (what they need for reading).
+    bigFace: "lower",
+    // The learning card shows both forms ("A a"); letters are recorded by name.
+    pairCase: true,
+    spellLetters: true,
+    // Capital and lowercase look the same, so "C = c" would add nothing.
+    sameShape: "COSUVWXZ",
+    voicePrefer: /Samantha|Alex|Allison|Ava|Google US English|Aria|Jenny|Guy|Zira/i,
+    text: { title: "kidsTitleEn", noVoice: "kidsNoVoiceEn", noVoiceQuiz: "kidsNoVoiceQuizEn", clearConfirm: "kidsClearConfirmEn", roman: "kidsLowerEn", name: "kidsCourseEn", done: "kidsRoundDoneEn", locked: "kidsLockedEn", clear: "kidsClearEn" },
+  }),
   "ja-hiragana": withRows({
     id: "ja-hiragana",
     lang: "ja",
@@ -20,6 +47,8 @@ export const COURSES = {
     rows: KANA_ROWS,
     tips: KANA_TIPS,
     lookalikes: LOOKALIKES,
+    // Finger-tracing stroke order (courses without it simply hide tracing).
+    strokes: HIRAGANA_STROKES,
     // Unchanged from the first release, so existing stars are kept.
     storageKey: "echo-kids-ja-hiragana-v1",
     mascot: "nami",
@@ -55,6 +84,8 @@ export const COURSE_IDS = Object.keys(COURSES);
 export const DEFAULT_COURSE = "ja-hiragana";
 export const COURSE_PICK_KEY = "echo-kids-course";
 
+// English is listed first (most families start there); the default course
+// for anyone without a saved pick stays hiragana so nobody's place moves.
 // Own keys only: "constructor" or "__proto__" from a tampered entry must not
 // count as a course.
 export function isCourseId(id) {
@@ -67,6 +98,19 @@ export function courseById(id) {
 
 export function itemByChar(course, ch) {
   return course.all.find((x) => x.k === ch) || null;
+}
+
+// What a quiz choice shows. Usually the letter itself; the English course
+// shows 7–12 year olds the lowercase form of the capital they heard.
+export function faceOf(course, ch, bandId) {
+  if (course?.bigFace !== "lower" || bandId !== "big") return ch;
+  return itemByChar(course, ch)?.r || ch;
+}
+
+// After a right answer 7–12 year olds see "か = ka" / "B = b"; skipped when
+// both forms look alike.
+export function showsAnswerHint(course, item) {
+  return !(course?.sameShape && course.sameShape.includes(item?.k));
 }
 
 export function rowOf(course, id) {

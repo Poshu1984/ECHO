@@ -1511,7 +1511,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 .kids-word .hit { color: var(--ls-wine); text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 6px; }
 .kids-gloss { font-size: 15px; color: var(--ls-muted); }
 .kids-tip { max-width: 440px; width: 100%; background: rgba(255, 255, 255, 0.6); border-radius: 16px; padding: 8px 14px; text-align: left; font-size: 14px; color: var(--ls-ink); }
-.kids-tip summary { min-height: 36px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.kids-tip summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
 .kids-tip p { margin: 4px 0 6px; }
 .kids-row-btns { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
 .kids-go {
@@ -1612,7 +1612,7 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 .answer-sentence-play { margin-top: 8px; min-height: 44px; width: 100%; }
 
 /* Kids mode · letter course picker and hangul letter breakdown */
-.kids-courses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; }
+.kids-courses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
 .kids-course {
   display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px 12px;
   border: 3px solid transparent; border-radius: 20px; background: rgba(255, 255, 255, 0.6); color: var(--kids-ink);
@@ -1634,3 +1634,66 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 .kids-jamo .part.silent { opacity: 0.55; flex-direction: column; gap: 0; line-height: 1; }
 .kids-jamo .part.silent small { font-size: 10px; font-weight: 700; margin-top: 2px; }
 .kids-parent-small { font-size: 13px; opacity: 0.8; }
+@media (max-width: 520px) {
+  /* Three courses side by side on a phone: badge on top, name and stars below.
+     (After the base .kids-course rules so these win.) */
+  .kids-course { flex-direction: column; justify-content: center; gap: 4px; padding: 8px 4px; text-align: center; font-size: 15px; }
+  .kids-course-name { white-space: normal; overflow-wrap: anywhere; }
+  .kids-course-stars { margin-left: 0; }
+}
+/* Each course has its own colour, taken from its partner character
+   (Pip purple for English, Koto lime for Korean, Nami orange for Japanese). */
+.kids-shell[data-course="ko-hangul"] { --kids-bg: #E9F7B5; }
+.kids-shell[data-course="ja-hiragana"] { --kids-bg: #FFD6C2; }
+.kids-kana-big.pair { font-size: min(30vw, 120px); }
+.kids-kana-pair { display: inline-flex; align-items: baseline; gap: 0.12em; }
+.kids-kana-low { font-size: 0.72em; opacity: 0.85; }
+.kids-hold-sub { display: block; font-size: 10px; font-weight: 600; opacity: 0.75; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .kids-kana-big.pair { font-size: 72px; }
+}
+
+/* Kids mode · finger tracing */
+.kids-trace-open { margin: 0; min-height: 52px; padding: 0 20px; font-size: 18px; display: inline-flex; align-items: center; gap: 6px; }
+.kids-trace-title { font-size: 24px; display: flex; align-items: center; gap: 8px; }
+.kids-trace-title [lang] { font-size: 34px; }
+.kids-trace-pad { position: relative; flex-shrink: 0; width: min(84vw, 560px, max(220px, 100vh - 330px)); width: min(84vw, 560px, max(220px, 100dvh - 330px)); aspect-ratio: 1; }
+.kids-trace-svg {
+  display: block; width: 100%; height: 100%;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  border-radius: 28px; box-shadow: 0 6px 0 rgba(57, 36, 119, 0.18);
+}
+.kids-trace-svg .pad-bg { fill: #fff; }
+.kids-trace-svg .pad-cross { stroke: rgba(57, 36, 119, 0.16); stroke-width: 0.6; stroke-dasharray: 2 2; fill: none; }
+.kids-trace-svg path, .kids-trace-svg polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.kids-trace-svg .stroke-guide { stroke: #E4DEF5; stroke-width: 11; }
+.kids-trace-svg .stroke-done { stroke: var(--ls-purple); stroke-width: 9; }
+.kids-trace-svg .stroke-done.helped { stroke: #8E7BD6; }
+.kids-trace-svg .stroke-demo { stroke: #F2A400; stroke-width: 9; stroke-dasharray: 1; stroke-dashoffset: 1; animation-name: kids-trace-draw; animation-timing-function: ease-in-out; animation-fill-mode: forwards; }
+.kids-trace-svg .stroke-live { stroke: var(--ls-wine); stroke-width: 7; opacity: 0.9; }
+.kids-trace-svg .stroke-mine { stroke: #DDF57A; stroke-width: 2.4; opacity: 0.95; pointer-events: none; }
+.kids-trace-svg .stroke-wrong { stroke: var(--ls-wine); stroke-width: 6; opacity: 0.35; }
+.kids-trace-svg .start circle { fill: #2E9E5B; }
+.kids-trace-svg .start.later circle { fill: rgba(57, 36, 119, 0.35); }
+.kids-trace-svg .start text { fill: #fff; font-size: 6.4px; font-weight: 800; font-family: var(--ls-font-ui); pointer-events: none; }
+.kids-trace-svg .start.later text { font-size: 5px; }
+.kids-trace-svg .start-arrow { stroke: #2E9E5B; stroke-width: 2.4; }
+.kids-trace-svg .start.now circle { animation: kids-trace-pulse 1.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.kids-trace-svg.is-done .stroke-done { stroke: var(--ls-purple); }
+.kids-trace-star { position: absolute; right: -6px; top: -14px; font-size: 56px; color: #F2A400; text-shadow: 0 3px 0 rgba(57, 36, 119, 0.2); animation: kids-trace-pop 0.45s ease-out; }
+.kids-trace .kids-feedback { font-size: 20px; flex-shrink: 0; }
+.kids-trace-title:focus { outline: none; }
+.kids-trace > * { flex-shrink: 0; }
+.kids-trace-cheer { position: absolute; left: -10px; bottom: -18px; pointer-events: none; animation: kids-trace-pop 0.45s ease-out; }
+.kids-trace .kids-row-btns .kids-chip { margin: 0; min-height: 52px; font-size: 17px; }
+@keyframes kids-trace-draw { to { stroke-dashoffset: 0; } }
+@keyframes kids-trace-appear { to { opacity: 1; } }
+@keyframes kids-trace-pulse { 50% { transform: scale(1.25); } }
+@keyframes kids-trace-pop { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .kids-trace-svg .start.now circle, .kids-trace-star, .kids-trace-cheer { animation: none; }
+  /* No drawing motion: each stroke just appears in turn, so the order still shows. */
+  .kids-trace-svg .stroke-demo { stroke-dashoffset: 0; opacity: 0; animation-name: kids-trace-appear; animation-timing-function: step-end; animation-duration: 1ms !important; }
+}
+.kids-trace .kids-row-btns { flex-wrap: nowrap; }
+@media (max-width: 380px) { .kids-trace .kids-go { min-width: 0; padding: 0 16px; font-size: 18px; } }

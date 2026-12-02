@@ -7,14 +7,16 @@
 //
 //   GOOGLE_TTS_API_KEY=... node scripts/build-kana-audio.mjs                       # hiragana
 //   KIDS_COURSE=ko-hangul GOOGLE_TTS_API_KEY=... node scripts/build-kana-audio.mjs # hangul
+//   KIDS_COURSE=en-letters GOOGLE_TTS_API_KEY=... node scripts/build-kana-audio.mjs # English ABC
 //   KANA_VOICE=ja-JP-Neural2-B node scripts/build-kana-audio.mjs                   # other voice
 //
 // The key is read from the environment only and is never printed or written.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { audioPlan } from "../src/kidsVoice.js";
-import { COURSES } from "../src/kidsCourses.js";
+import { COURSES, DEFAULT_COURSE, isCourseId } from "../src/kidsCourses.js";
 
-const course = COURSES[process.env.KIDS_COURSE || "ja-hiragana"];
+const pickedId = process.env.KIDS_COURSE || DEFAULT_COURSE;
+const course = isCourseId(pickedId) ? COURSES[pickedId] : null;
 if (!course) {
   console.error(`Unknown KIDS_COURSE. Use one of: ${Object.keys(COURSES).join(", ")}`);
   process.exit(1);
@@ -22,6 +24,7 @@ if (!course) {
 const DEFAULT_VOICES = {
   ja: ["ja-JP-Chirp3-HD-Aoede", "ja-JP-Neural2-B"],
   ko: ["ko-KR-Chirp3-HD-Aoede", "ko-KR-Neural2-A"],
+  en: ["en-US-Chirp3-HD-Aoede", "en-US-Neural2-F"],
 };
 
 const key = process.env.GOOGLE_TTS_API_KEY || "";
@@ -36,14 +39,17 @@ if (!key) {
   process.exit(1);
 }
 
-async function synth(text) {
+// A single letter is sent as SSML "spell this" so it is read as its name.
+// Chirp 3 HD voices do not take SSML, so letters use the other voices.
+async function synth(text, spell = false) {
   let lastStatus = 0;
-  for (const name of voices) {
+  const list = spell ? voices.filter((name) => !/Chirp3/.test(name)) : voices;
+  for (const name of list) {
     const res = await fetch("https://texttospeech.googleapis.com/v1/text:synthesize", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key },
       body: JSON.stringify({
-        input: { text },
+        input: spell ? { ssml: `<speak><say-as interpret-as="characters">${text}</say-as></speak>` } : { text },
         voice: { languageCode: course.speechLang, name },
         audioConfig: { audioEncoding: "MP3", speakingRate: 0.9 },
       }),
@@ -61,8 +67,8 @@ mkdirSync(out, { recursive: true });
 const files = {};
 let voiceUsed = "";
 for (const row of audioPlan(course)) {
-  const { audio, voice } = await synth(row.text);
-  voiceUsed = voiceUsed || voice;
+  const { audio, voice } = await synth(row.text, row.spell === true);
+  if (!row.spell) voiceUsed = voiceUsed || voice;
   writeFileSync(new URL(row.file, out), audio);
   files[row.text] = row.file;
   process.stdout.write(".");
