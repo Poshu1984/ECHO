@@ -1,7 +1,7 @@
 // Kids mode · progress kept on this device only.
 //
-// Privacy by design: we store only which kana were practised and how many
-// stars each row earned. No name, age, voice, photo or free text, and nothing
+// Privacy by design: we store only which kana were practised, how many
+// stars each row earned and which letters were traced (stickers). No name, age, voice, photo or free text, and nothing
 // is sent to the server. "Clear" removes it completely.
 import { COURSE_PICK_KEY, COURSES, DEFAULT_COURSE } from "./kidsCourses.js";
 
@@ -18,7 +18,7 @@ function idsOf(course) {
 }
 
 export function emptyProgress() {
-  return { v: 1, band: "", rows: {}, kana: {} };
+  return { v: 1, band: "", rows: {}, kana: {}, traced: {} };
 }
 
 function count(n) {
@@ -40,6 +40,11 @@ export function sanitizeProgress(raw, course = HIRAGANA) {
   for (const [k, stat] of Object.entries(raw.kana || {})) {
     if (!KANA_SET.has(k) || !stat || typeof stat !== "object") continue;
     out.kana[k] = { hit: count(stat.hit), miss: count(stat.miss) };
+  }
+  const traced = raw.traced && typeof raw.traced === "object" && !Array.isArray(raw.traced) ? raw.traced : {};
+  for (const [k, n] of Object.entries(traced)) {
+    // Only "traced or not" is kept (data minimisation), never a count.
+    if (KANA_SET.has(k) && count(n)) out.traced[k] = 1;
   }
   return out;
 }
@@ -91,6 +96,18 @@ export function recordRound(progress, rowId, round, stars, course = HIRAGANA) {
     next.kana[k] = stat;
   }
   return sanitizeProgress(next, course);
+}
+
+// A finished tracing of one letter: the child gets (or re-earns) its sticker.
+export function recordTrace(progress, ch, course = HIRAGANA) {
+  const next = sanitizeProgress(progress, course);
+  if (!idsOf(course).items.has(ch)) return next;
+  next.traced[ch] = 1;
+  return sanitizeProgress(next, course);
+}
+
+export function tracedCount(progress) {
+  return Object.keys(progress?.traced || {}).length;
 }
 
 export function totalStars(progress) {

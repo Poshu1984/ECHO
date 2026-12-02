@@ -1705,3 +1705,18 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 }
 .kids-trace .kids-row-btns { flex-wrap: nowrap; }
 @media (max-width: 380px) { .kids-trace .kids-go { min-width: 0; padding: 0 16px; font-size: 18px; } }
+
+/* Kids mode · stickers for traced letters */
+.kids-trace-got { margin-left: 4px; font-size: 18px; }
+.kids-sticker-open { display: flex; align-items: center; gap: 8px; margin: 12px auto 0; min-height: 56px; font-size: 18px; }
+.kids-stickers { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; width: 100%; max-width: 520px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.kids-sticker {
+  width: 100%; aspect-ratio: 1; min-height: 52px; border-radius: 999px; font-size: 26px; font-weight: 800;
+  border: 3px dashed rgba(57, 36, 119, 0.25); background: rgba(255, 255, 255, 0.35); color: rgba(57, 36, 119, 0.3);
+}
+.kids-sticker.got {
+  border: 3px solid #fff; background: radial-gradient(circle at 35% 30%, #FFE58A, #F2A400); color: var(--ls-purple);
+  box-shadow: 0 4px 0 rgba(57, 36, 119, 0.25); transform: rotate(-4deg);
+}
+.kids-stickers li:nth-child(even) .kids-sticker.got { transform: rotate(5deg); background: radial-gradient(circle at 35% 30%, #F6FFD4, #B8E04A); }
+.kids-stickers li:nth-child(3n) .kids-sticker.got { transform: rotate(-2deg); background: radial-gradient(circle at 35% 30%, #FFE1D2, #FF8A5B); }

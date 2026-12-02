@@ -3,7 +3,7 @@ import { t } from "./i18n.js";
 import { MASCOTS } from "./brandMascots.js";
 import { COURSES, COURSE_IDS, courseById, faceOf, isCourseId, showsAnswerHint, itemByChar, loadCoursePick, rowOf, saveCoursePick } from "./kidsCourses.js";
 import { answer, bandOf, buildQuiz, currentOf, isUnlocked, startRound, starsFor } from "./kidsQuiz.js";
-import { clearAllKids, clearProgress, loadProgress, recordRound, saveProgress, totalStars, withBand } from "./kidsProgress.js";
+import { clearAllKids, clearProgress, loadProgress, recordRound, recordTrace, saveProgress, totalStars, tracedCount, withBand } from "./kidsProgress.js";
 import { strokesFor } from "./kidsTrace.js";
 import { HOLD_MS, holdOutcome } from "./kidsHold.js";
 import KidsTrace from "./KidsTrace.jsx";
@@ -226,6 +226,14 @@ function KidsMode({ ui, onExit }) {
     saveProgress(progress, undefined, course);
   }, [progress, course]);
   useEffect(() => () => { stopKidsVoice(); timers.current.forEach(clearTimeout); }, []);
+  // Every new screen starts at the top (e.g. the sticker page opened from
+  // the bottom of the map).
+  useEffect(() => {
+    try {
+      window.scrollTo?.(0, 0);
+      document.querySelectorAll(".kids-shell, .kids-main").forEach((el) => { el.scrollTop = 0; });
+    } catch { /* ignore */ }
+  }, [screen]);
   useEffect(() => {
     let gone = false;
     setRecorded(false);
@@ -474,6 +482,7 @@ function KidsMode({ ui, onExit }) {
           {strokesFor(course, kana.k) ? (
             <button type="button" className="kids-chip kids-trace-open" onClick={openTrace}>
               <span aria-hidden="true">✍️</span> {kt("kidsTrace")}
+              {progress.traced[kana.k] ? <span className="kids-trace-got"><span aria-hidden="true">🏅</span><span className="sr-only">（{kt("kidsStickerGot")}）</span></span> : null}
             </button>
           ) : null}
           {!canHear ? <p className="kids-warn" role="status">{kt(course.text.noVoice)}</p> : null}
@@ -521,10 +530,47 @@ function KidsMode({ ui, onExit }) {
             onBack={backToCard}
             onNext={learnAt < row.kana.length - 1 ? () => { stopKidsVoice(); clearTimers(); setLearnAt(learnAt + 1); } : null}
             mascot={<KidsMascot look="celebrate" size={72} who={course.mascot} />}
+            onDone={(ch) => {
+              const isNew = !progress.traced[ch];
+              setProgress((p) => recordTrace(p, ch, course));
+              return isNew;
+            }}
           />
         </div>
       );
     }
+  }
+
+  if (screen === "stickers") {
+    return (
+      <div className="kids-shell" data-course={course.id} data-screen="stickers">
+        {header}
+        {gateView}
+        <main className="kids-main kids-center">
+          <h2 className="kids-h2">🏅 {kt("kidsStickers")} {tracedCount(progress)} / {course.all.length}</h2>
+          <p className="kids-step">{kt("kidsStickerHint")}</p>
+          <ul className="kids-stickers">
+            {course.all.map((k) => {
+              const got = Boolean(progress.traced[k.k]);
+              return (
+                <li key={k.k}>
+                  <button
+                    type="button"
+                    lang={L}
+                    className={`kids-sticker ${got ? "got" : ""}`}
+                    aria-label={got ? k.k : `${k.k}（${kt("kidsStickerLocked")}）`}
+                    onClick={() => (got ? play(k.k) : null)}
+                    aria-disabled={!got}
+                  >
+                    {k.k}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </main>
+      </div>
+    );
   }
 
   if (screen === "quiz" && round) {
@@ -652,6 +698,11 @@ function KidsMode({ ui, onExit }) {
           })}
         </ol>
         <p className="kids-note" role="status" aria-live="polite">{note}</p>
+        {course.strokes ? (
+          <button type="button" className="kids-go ghost kids-sticker-open" onClick={() => { stopKidsVoice(); clearTimers(); setScreen("stickers"); }}>
+            <span aria-hidden="true">🏅</span> {kt("kidsStickers")} {tracedCount(progress)} / {course.all.length}
+          </button>
+        ) : null}
         <section className="kids-parent">
           <button type="button" className="kids-parent-toggle" aria-expanded={parentOpen} onClick={() => (parentOpen ? setParentOpen(false) : askParent(() => setParentOpen(true)))}>
             {kt("kidsParent")}

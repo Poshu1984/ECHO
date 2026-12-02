@@ -34,7 +34,7 @@ function arrowAt(stroke) {
 
 const asLine = (pts) => pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
 
-export default function KidsTrace({ ch, strokes, bandId, kt, lang, L, onSay, onSayZh, onChime, onBack, onNext, mascot }) {
+export default function KidsTrace({ ch, strokes, bandId, kt, lang, L, onSay, onSayZh, onChime, onBack, onNext, onDone, mascot }) {
   const paths = useMemo(() => strokes.map((s) => strokePath(s)), [strokes]);
   const [st, setSt] = useState(() => traceStart(strokes));
   const [msg, setMsg] = useState("");
@@ -103,8 +103,18 @@ export default function KidsTrace({ ch, strokes, bandId, kt, lang, L, onSay, onS
     redraw();
   }
 
-  function finish(helpedLast) {
-    setMsg(kt("kidsTraceDone"));
+  // The letter is done: tell the parent screen (it keeps the sticker) and
+  // celebrate a brand-new sticker by name.
+  // The sticker needs at least one stroke written by the child; if the app
+  // wrote every stroke, the letter is finished but no sticker is given.
+  function doneMessage(state) {
+    if (state.helped.length >= state.total) return kt("kidsTraceDone");
+    const isNew = onDone ? onDone(ch) === true : false;
+    return isNew ? fill(kt("kidsStickerNew"), { ch }) : kt("kidsTraceDone");
+  }
+
+  function finish(helpedLast, state) {
+    setMsg(doneMessage(state));
     setTone("ok");
     onChime("ok");
     onSay(ch);
@@ -121,7 +131,7 @@ export default function KidsTrace({ ch, strokes, bandId, kt, lang, L, onSay, onS
     setSt(state);
     if (result === "ok" || result === "helped") {
       if (result === "ok") setMine((m) => [...m, cur.pts]);
-      if (state.finished) { finish(result === "helped"); return; }
+      if (state.finished) { finish(result === "helped", state); return; }
       setMsg(kt(result === "ok" ? "kidsTraceOk" : "kidsTraceHelped"));
       setTone(result === "ok" ? "ok" : "");
       if (result === "ok") onChime("ok");
@@ -163,7 +173,7 @@ export default function KidsTrace({ ch, strokes, bandId, kt, lang, L, onSay, onS
     setSt(next);
     playDemo(at, at + 1);
     if (next.finished) {
-      setMsg(kt("kidsTraceDone"));
+      setMsg(doneMessage(next));
       setTone("ok");
       onChime("ok");
       onSay(ch);
