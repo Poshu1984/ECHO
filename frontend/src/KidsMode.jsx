@@ -460,7 +460,7 @@ function KidsMode({ ui, onExit }) {
           {strokesFor(course, kana.k) ? (
             <button type="button" className="kids-chip kids-trace-open" onClick={openTrace}>
               <span aria-hidden="true">✍️</span> {kt("kidsTrace")}
-              {progress.traced[kana.k] ? <span className="kids-trace-got" aria-label={kt("kidsStickers")}>🏅</span> : null}
+              {progress.traced[kana.k] ? <span className="kids-trace-got"><span aria-hidden="true">🏅</span><span className="sr-only">（{kt("kidsStickerGot")}）</span></span> : null}
             </button>
           ) : null}
           {!canHear ? <p className="kids-warn" role="status">{kt(course.text.noVoice)}</p> : null}

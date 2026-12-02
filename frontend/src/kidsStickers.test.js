@@ -18,13 +18,13 @@ function memoryStorage() {
 }
 
 describe("kids stickers (letters the child has traced)", () => {
-  it("records a traced letter once as a sticker, counting repeats", () => {
+  it("records a traced letter once as a sticker (no counts kept)", () => {
     let p = emptyProgress();
     assert.equal(tracedCount(p), 0);
     p = recordTrace(p, "あ", ja);
     p = recordTrace(p, "あ", ja);
     p = recordTrace(p, "い", ja);
-    assert.deepEqual(p.traced, { あ: 2, い: 1 });
+    assert.deepEqual(p.traced, { あ: 1, い: 1 });
     assert.equal(tracedCount(p), 2);
   });
 
@@ -37,8 +37,13 @@ describe("kids stickers (letters the child has traced)", () => {
   });
 
   it("only accepts letters of the course and sane numbers (tampered storage)", () => {
-    const p = sanitizeProgress({ traced: { あ: 3, x: 1, "<img>": 1, __proto__: { い: 1 }, う: -2, え: "9", お: 1e12 } }, ja);
-    assert.deepEqual(p.traced, { あ: 3, え: 9, お: 100000 });
+    const p = sanitizeProgress({ traced: { あ: 3, x: 1, "<img>": 1, う: -2, え: "9", お: 1e12, か: "x" } }, ja);
+    assert.deepEqual(p.traced, { あ: 1, え: 1, お: 1 });
+    // A real JSON "__proto__" key is an own property: it must be dropped and
+    // must not pollute objects.
+    const evil = sanitizeProgress(JSON.parse('{"traced":{"__proto__":{"い":1},"constructor":5,"う":1}}'), ja);
+    assert.deepEqual(Object.keys(evil.traced), ["う"]);
+    assert.equal({}.い, undefined);
     assert.equal(recordTrace(emptyProgress(), "가", ja).traced["가"], undefined);
     assert.deepEqual(sanitizeProgress({ traced: "oops" }, ja).traced, {});
     assert.deepEqual(sanitizeProgress({ traced: [1, 2] }, ja).traced, {});

@@ -43,7 +43,8 @@ export function sanitizeProgress(raw, course = HIRAGANA) {
   }
   const traced = raw.traced && typeof raw.traced === "object" && !Array.isArray(raw.traced) ? raw.traced : {};
   for (const [k, n] of Object.entries(traced)) {
-    if (KANA_SET.has(k) && count(n)) out.traced[k] = count(n);
+    // Only "traced or not" is kept (data minimisation), never a count.
+    if (KANA_SET.has(k) && count(n)) out.traced[k] = 1;
   }
   return out;
 }
@@ -101,7 +102,7 @@ export function recordRound(progress, rowId, round, stars, course = HIRAGANA) {
 export function recordTrace(progress, ch, course = HIRAGANA) {
   const next = sanitizeProgress(progress, course);
   if (!idsOf(course).items.has(ch)) return next;
-  next.traced[ch] = (next.traced[ch] || 0) + 1;
+  next.traced[ch] = 1;
   return sanitizeProgress(next, course);
 }
 

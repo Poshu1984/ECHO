@@ -226,8 +226,9 @@ const dict = {
     kidsTraceNext: "下一個字",
     kidsStickerNew: "得到「{ch}」貼紙！",
     kidsStickers: "我的貼紙",
-    kidsStickerHint: "描完一個字，就能得到那個字的貼紙。",
+    kidsStickerHint: "自己描完一個字，就能得到那個字的貼紙。",
     kidsStickerLocked: "還沒描過",
+    kidsStickerGot: "已得到貼紙",
     kidsTraceParent: "筆順依日本小學教科書。描完只記下「描過這個字」（貼紙），筆跡本身不會儲存或上傳。",
   },
   en: {
@@ -448,8 +449,9 @@ const dict = {
     kidsTraceNext: "Next letter",
     kidsStickerNew: "You got the {ch} sticker!",
     kidsStickers: "My stickers",
-    kidsStickerHint: "Trace a letter to get its sticker.",
+    kidsStickerHint: "Trace a letter yourself to get its sticker.",
     kidsStickerLocked: "not traced yet",
+    kidsStickerGot: "sticker earned",
     kidsTraceParent: "Stroke order follows Japanese primary-school textbooks. Only \"traced this letter\" is kept (a sticker); the drawing itself is never saved or uploaded.",
   },
 };

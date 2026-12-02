@@ -105,13 +105,16 @@ export default function KidsTrace({ ch, strokes, bandId, kt, lang, L, onSay, onS
 
   // The letter is done: tell the parent screen (it keeps the sticker) and
   // celebrate a brand-new sticker by name.
-  function doneMessage() {
+  // The sticker needs at least one stroke written by the child; if the app
+  // wrote every stroke, the letter is finished but no sticker is given.
+  function doneMessage(state) {
+    if (state.helped.length >= state.total) return kt("kidsTraceDone");
     const isNew = onDone ? onDone(ch) === true : false;
     return isNew ? fill(kt("kidsStickerNew"), { ch }) : kt("kidsTraceDone");
   }
 
-  function finish(helpedLast) {
-    setMsg(doneMessage());
+  function finish(helpedLast, state) {
+    setMsg(doneMessage(state));
     setTone("ok");
     onChime("ok");
     onSay(ch);
@@ -128,7 +131,7 @@ export default function KidsTrace({ ch, strokes, bandId, kt, lang, L, onSay, onS
     setSt(state);
     if (result === "ok" || result === "helped") {
       if (result === "ok") setMine((m) => [...m, cur.pts]);
-      if (state.finished) { finish(result === "helped"); return; }
+      if (state.finished) { finish(result === "helped", state); return; }
       setMsg(kt(result === "ok" ? "kidsTraceOk" : "kidsTraceHelped"));
       setTone(result === "ok" ? "ok" : "");
       if (result === "ok") onChime("ok");
@@ -170,7 +173,7 @@ export default function KidsTrace({ ch, strokes, bandId, kt, lang, L, onSay, onS
     setSt(next);
     playDemo(at, at + 1);
     if (next.finished) {
-      setMsg(doneMessage());
+      setMsg(doneMessage(next));
       setTone("ok");
       onChime("ok");
       onSay(ch);
