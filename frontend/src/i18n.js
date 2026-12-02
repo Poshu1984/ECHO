@@ -137,7 +137,7 @@ const dict = {
     ttsOff: "雲端語音還沒設定或連不上。朗讀會改用這台裝置的語音，字仍會跟著跳。",
     ttsChecking: "正在檢查雲端語音…",
     authFail: "登入失敗。請檢查帳號與密碼。",
-    authOffline: "登入服務暫時連不上。請稍後再試，或確認後端已啟動。",
+    authOffline: "登入服務暫時連不上，請稍後再試。",
     authTooMany: "這個網路短時間內建立了太多新帳號。請約一小時後再試、改用手機網路，或用已有的帳號登入。整班註冊請老師先與我們聯絡。",
     composerPh: "打字，或按住麥克風說話",
     newScene: "換一個情境",
@@ -355,7 +355,7 @@ const dict = {
     ttsOff: "Cloud voice is not configured or unreachable. Reading uses this device, and words still bounce.",
     ttsChecking: "Checking cloud voice…",
     authFail: "Login failed. Check your account and password.",
-    authOffline: "The login service is unreachable. Try again in a moment, or check that the backend is running.",
+    authOffline: "The login service is unreachable. Please try again in a moment.",
     authTooMany: "Too many new accounts were created from this network recently. Please try again in about an hour, switch to mobile data, or sign in with an existing account. Teachers signing up a whole class: please contact us first.",
     composerPh: "Type, or hold the mic to speak",
     newScene: "New scene",
@@ -723,6 +723,52 @@ Object.assign(dict.es, {
   authTooMany: "Se crearon demasiadas cuentas nuevas desde esta red hoy. Inténtalo más tarde o inicia sesión con una cuenta existente.",
 });
 
+// Offline notices (PWA). Kept together so every UI language gets both keys.
+const OFFLINE = {
+  zh: {
+    offlineBanner: "離線中：內建練習和收藏可以繼續用，AI 與雲端語音需要網路。",
+    offlineLogin: "目前離線，連上網路後才能登入或註冊。",
+    offlineAction: "離線中，AI 需要網路。先練內建題目，連上網路再試。",
+    offlineFallback: "離線中，先用內建練習；連上網路後再按一次就會換新內容。",
+    offlineLookup: "離線中，只能查內建常用詞。連上網路後就能查任何詞。",
+  },
+  en: {
+    offlineBanner: "Offline: built-in practice and saved items still work. AI and cloud voices need the internet.",
+    offlineLogin: "You're offline. Connect to the internet to sign in or create an account.",
+    offlineAction: "You're offline, and AI needs the internet. Try the built-in practice, then come back online.",
+    offlineFallback: "Offline, so here's built-in practice. Tap again once you're back online for new content.",
+    offlineLookup: "Offline: only common built-in words can be looked up. Connect to look up anything.",
+  },
+  ja: {
+    offlineBanner: "オフライン：内蔵の練習と保存した項目は使えます。AI とクラウド音声にはネット接続が必要です。",
+    offlineLogin: "オフラインです。ログインや登録にはインターネット接続が必要です。",
+    offlineAction: "オフラインのため AI を使えません。内蔵の練習をして、接続後にもう一度お試しください。",
+    offlineFallback: "オフラインのため内蔵の練習を表示しています。接続後にもう一度押すと新しい内容になります。",
+    offlineLookup: "オフライン中は内蔵のよく使う単語だけ調べられます。接続すると何でも調べられます。",
+  },
+  ko: {
+    offlineBanner: "오프라인: 기본 연습과 저장한 항목은 계속 쓸 수 있어요. AI와 클라우드 음성은 인터넷이 필요해요.",
+    offlineLogin: "오프라인 상태입니다. 로그인이나 가입은 인터넷에 연결한 뒤 할 수 있습니다.",
+    offlineAction: "오프라인이라 AI를 쓸 수 없어요. 기본 연습을 하고, 연결되면 다시 시도하세요.",
+    offlineFallback: "오프라인이라 기본 연습을 보여 드려요. 연결된 뒤 다시 누르면 새 내용이 나와요.",
+    offlineLookup: "오프라인에서는 기본 자주 쓰는 단어만 찾을 수 있어요. 연결하면 무엇이든 찾을 수 있어요.",
+  },
+  fr: {
+    offlineBanner: "Hors ligne : les exercices intégrés et les favoris restent disponibles. L'IA et les voix en ligne nécessitent Internet.",
+    offlineLogin: "Vous êtes hors ligne. Connectez-vous à Internet pour vous identifier ou créer un compte.",
+    offlineAction: "Hors ligne : l'IA a besoin d'Internet. Faites les exercices intégrés, puis réessayez une fois connecté.",
+    offlineFallback: "Hors ligne : voici un exercice intégré. Touchez à nouveau une fois connecté pour du nouveau contenu.",
+    offlineLookup: "Hors ligne : seuls les mots courants intégrés sont disponibles. Connectez-vous pour tout rechercher.",
+  },
+  es: {
+    offlineBanner: "Sin conexión: la práctica integrada y los elementos guardados siguen disponibles. La IA y las voces en línea necesitan Internet.",
+    offlineLogin: "Sin conexión. Conéctate a Internet para iniciar sesión o crear una cuenta.",
+    offlineAction: "Sin conexión: la IA necesita Internet. Haz la práctica integrada y vuelve a intentarlo cuando tengas conexión.",
+    offlineFallback: "Sin conexión: aquí tienes práctica integrada. Vuelve a tocar cuando tengas conexión para ver contenido nuevo.",
+    offlineLookup: "Sin conexión: solo puedes buscar palabras comunes integradas. Conéctate para buscar cualquier palabra.",
+  },
+};
+Object.keys(OFFLINE).forEach((id) => Object.assign(dict[id], OFFLINE[id]));
 const VOICE_WAIT = {"zh": "語音準備中…", "en": "Getting the voice ready…", "ja": "音声を準備中…", "ko": "음성 준비 중…", "fr": "Préparation de la voix…", "es": "Preparando la voz…"};
 Object.keys(VOICE_WAIT).forEach((id) => { dict[id].voiceLoading = VOICE_WAIT[id]; });
 
