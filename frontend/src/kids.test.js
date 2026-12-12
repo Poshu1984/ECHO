@@ -263,7 +263,7 @@ describe("kids audio (no server TTS)", () => {
 
 describe("kids UI text", () => {
   it("has Chinese and English labels for the kids screens", () => {
-    for (const key of ["kidsEntry", "kidsTitle", "kidsExitHold", "kidsBandLittle", "kidsBandBig", "kidsLearn", "kidsQuiz", "kidsListenPick", "kidsGreat", "kidsTryAgain", "kidsNoVoice", "kidsParent", "kidsClear", "kidsLocked", "kidsRoundDone", "kidsPrivacy", "kidsGateTitle", "kidsGateCancel", "kidsGateWait", "kidsPicturePick", "kidsNoVoiceQuiz"]) {
+    for (const key of ["kidsEntry", "kidsTitle", "kidsExitHold", "kidsParentBtn", "kidsParentClose", "kidsBandLittle", "kidsBandBig", "kidsLearn", "kidsQuiz", "kidsListenPick", "kidsGreat", "kidsTryAgain", "kidsNoVoice", "kidsParent", "kidsClear", "kidsLocked", "kidsRoundDone", "kidsPrivacy", "kidsGateTitle", "kidsGateCancel", "kidsGateWait", "kidsPicturePick", "kidsNoVoiceQuiz"]) {
       assert.notEqual(t("zh", key), key, `zh ${key}`);
       assert.notEqual(t("en", key), key, `en ${key}`);
       assert.notEqual(t("en", key), t("zh", key), `en ${key} translated`);

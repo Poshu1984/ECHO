@@ -5,7 +5,6 @@ import { COURSES, COURSE_IDS, courseById, faceOf, isCourseId, showsAnswerHint, i
 import { answer, bandOf, buildQuiz, currentOf, isUnlocked, startRound, starsFor } from "./kidsQuiz.js";
 import { clearAllKids, clearProgress, loadProgress, recordRound, recordTrace, saveProgress, totalStars, tracedCount, withBand } from "./kidsProgress.js";
 import { strokesFor } from "./kidsTrace.js";
-import { HOLD_MS, holdOutcome } from "./kidsHold.js";
 import KidsTrace from "./KidsTrace.jsx";
 import { chime, hasRecordings, hasVoice, sayIn, sayZh, stopKidsVoice } from "./kidsVoice.js";
 
@@ -82,74 +81,6 @@ function WordLine({ kana, lang }) {
     <span lang={lang} className="kids-word">
       {chars.map((c, i) => <span key={i} className={i === kana.at ? "hit" : ""}>{c}</span>)}
     </span>
-  );
-}
-
-function HoldButton({ label, sub, more, hint, onDone }) {
-  const [pct, setPct] = useState(0);
-  const [nudge, setNudge] = useState(false);
-  const timer = useRef(null);
-  const nudgeTimer = useRef(null);
-  const started = useRef(0);
-  const stop = () => {
-    if (timer.current) cancelAnimationFrame(timer.current);
-    timer.current = null;
-    setPct(0);
-  };
-  // Let go early: say "keep holding" instead of silently doing nothing.
-  const release = () => {
-    if (!timer.current) return;
-    const outcome = holdOutcome(performance.now() - started.current);
-    stop();
-    if (outcome === "tooShort") {
-      setNudge(true);
-      clearTimeout(nudgeTimer.current);
-      nudgeTimer.current = setTimeout(() => setNudge(false), 2500);
-    }
-  };
-  const tick = () => {
-    const p = Math.min(1, (performance.now() - started.current) / HOLD_MS);
-    setPct(p);
-    if (p >= 1) {
-      stop();
-      setNudge(false);
-      onDone();
-      return;
-    }
-    timer.current = requestAnimationFrame(tick);
-  };
-  const start = () => {
-    if (timer.current) return;
-    started.current = performance.now();
-    timer.current = requestAnimationFrame(tick);
-  };
-  useEffect(() => () => {
-    if (timer.current) cancelAnimationFrame(timer.current);
-    clearTimeout(nudgeTimer.current);
-  }, []);
-  return (
-    <button
-      type="button"
-      className={`kids-hold ${nudge ? "nudge" : ""}`}
-      aria-label={sub ? `${label}（${sub}）` : label}
-      title={hint}
-      onPointerDown={(e) => {
-        // Keep receiving this finger's events even if it slides a little off
-        // the small button while holding.
-        try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
-        start();
-      }}
-      onPointerUp={release}
-      onPointerCancel={stop}
-      onLostPointerCapture={release}
-      onContextMenu={(e) => e.preventDefault()}
-      onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); start(); } }}
-      onKeyUp={(e) => { if (e.key === "Enter" || e.key === " ") release(); }}
-      style={{ "--hold": pct }}
-    >
-      <span aria-hidden="true">↩</span>
-      <span className="kids-hold-label">{label}{sub ? <small className="kids-hold-sub" aria-live="polite">{nudge && more ? more : sub}</small> : null}</span>
-    </button>
   );
 }
 
@@ -391,13 +322,71 @@ function KidsMode({ ui, onExit }) {
     setGate(null);
   }
 
-  const gateView = gate ? (
-    <ParentGate
-      kt={kt}
-      onClose={(wrong) => closeGate(wrong === true)}
-      onPass={() => { const act = gate; closeGate(false); act(); }}
-    />
+  function leaveKids() {
+    stopKidsVoice();
+    setParentOpen(false);
+    onExit();
+  }
+
+  const parentView = parentOpen ? (
+    <div className="kids-gate kids-parent-layer" role="dialog" aria-modal="true" aria-labelledby="kids-parent-title">
+      <div className="kids-gate-card kids-parent-card">
+        <h2 id="kids-parent-title" className="kids-gate-title">{kt("kidsParent")}</h2>
+        <button type="button" className="kids-go kids-leave" onClick={leaveKids}>
+          <span aria-hidden="true">↩</span> {kt("kidsExitHold")}
+        </button>
+        <div className="kids-parent-body">
+          <p>{kt("kidsPrivacy")}</p>
+          {progress.band ? (
+            <p>{kt("kidsBandChange")}：
+              <button type="button" className={`kids-chip ${band.id === "little" ? "on" : ""}`} aria-pressed={band.id === "little"} onClick={() => chooseBand("little")}>{kt("kidsBandLittle")}</button>
+              <button type="button" className={`kids-chip ${band.id === "big" ? "on" : ""}`} aria-pressed={band.id === "big"} onClick={() => chooseBand("big")}>{kt("kidsBandBig")}</button>
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className="kids-chip danger"
+            onClick={() => {
+              if (typeof window !== "undefined" && !window.confirm(kt(course.text.clearConfirm))) return;
+              skipSave.current = true;
+              setProgress(clearProgress(undefined, course));
+              setParentOpen(false);
+            }}
+          >
+            {kt(course.text.clear)}
+          </button>
+          <button
+            type="button"
+            className="kids-chip danger"
+            onClick={() => {
+              if (typeof window !== "undefined" && !window.confirm(kt("kidsClearAllConfirm"))) return;
+              clearAllKids();
+              skipSave.current = true;
+              setProgress(loadProgress(undefined, course));
+              setParentOpen(false);
+            }}
+          >
+            {kt("kidsClearAll")}
+          </button>
+          <p className="kids-parent-small">{kt("kidsBandPerCourse")}</p>
+        </div>
+        <button type="button" className="kids-chip ghost" onClick={() => setParentOpen(false)}>{kt("kidsParentClose")}</button>
+      </div>
+    </div>
   ) : null;
+
+  const gateView = (
+    <>
+      {parentView}
+      {gate ? (
+        <ParentGate
+          kt={kt}
+          onClose={(wrong) => closeGate(wrong === true)}
+          onPass={() => { const act = gate; closeGate(false); act(); }}
+        />
+      ) : null}
+    </>
+  );
 
   function chooseBand(id) {
     setProgress((p) => withBand(p, id, course));
@@ -417,7 +406,9 @@ function KidsMode({ ui, onExit }) {
         </button>
       ) : <span className="kids-total" aria-label={`${totalStars(progress)} ${kt("kidsStars")}`}>★ {totalStars(progress)}</span>}
       <h1 className="kids-title">{progress.band ? kt(course.text.title) : kt("kidsEntry")}</h1>
-      <HoldButton label={kt("kidsExitHold")} sub={kt("kidsExitHoldSub")} more={kt("kidsExitHoldMore")} hint={kt("kidsExitHint")} onDone={() => askParent(() => { stopKidsVoice(); onExit(); })} />
+      <button type="button" className="kids-parent-btn" aria-haspopup="dialog" onClick={() => askParent(() => setParentOpen(true))}>
+        <span aria-hidden="true">🔒</span> {kt("kidsParentBtn")}
+      </button>
       {screen !== "map" && note ? <p className="kids-note kids-note-top" role="status">{note}</p> : null}
     </header>
   );
@@ -703,46 +694,6 @@ function KidsMode({ ui, onExit }) {
             <span aria-hidden="true">🏅</span> {kt("kidsStickers")} {tracedCount(progress)} / {course.all.length}
           </button>
         ) : null}
-        <section className="kids-parent">
-          <button type="button" className="kids-parent-toggle" aria-expanded={parentOpen} onClick={() => (parentOpen ? setParentOpen(false) : askParent(() => setParentOpen(true)))}>
-            {kt("kidsParent")}
-          </button>
-          {parentOpen ? (
-            <div className="kids-parent-body">
-              <p>{kt("kidsPrivacy")}</p>
-              <p>{kt("kidsBandChange")}：
-                <button type="button" className={`kids-chip ${band.id === "little" ? "on" : ""}`} aria-pressed={band.id === "little"} onClick={() => chooseBand("little")}>{kt("kidsBandLittle")}</button>
-                <button type="button" className={`kids-chip ${band.id === "big" ? "on" : ""}`} aria-pressed={band.id === "big"} onClick={() => chooseBand("big")}>{kt("kidsBandBig")}</button>
-              </p>
-              <button
-                type="button"
-                className="kids-chip danger"
-                onClick={() => {
-                  if (typeof window !== "undefined" && !window.confirm(kt(course.text.clearConfirm))) return;
-                  skipSave.current = true;
-                  setProgress(clearProgress(undefined, course));
-                  setParentOpen(false);
-                }}
-              >
-                {kt(course.text.clear)}
-              </button>
-              <button
-                type="button"
-                className="kids-chip danger"
-                onClick={() => {
-                  if (typeof window !== "undefined" && !window.confirm(kt("kidsClearAllConfirm"))) return;
-                  clearAllKids();
-                  skipSave.current = true;
-                  setProgress(loadProgress(undefined, course));
-                  setParentOpen(false);
-                }}
-              >
-                {kt("kidsClearAll")}
-              </button>
-              <p className="kids-parent-small">{kt("kidsBandPerCourse")}</p>
-            </div>
-          ) : null}
-        </section>
       </main>
     </div>
   );

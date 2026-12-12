@@ -1445,26 +1445,11 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
   box-shadow: 0 4px 0 rgba(57, 36, 119, 0.25);
 }
 .kids-round-btn:disabled { opacity: 0.35; }
-.kids-hold {
-  position: relative; overflow: hidden; flex: none;
-  min-height: 44px; max-width: 132px; padding: 4px 10px; border-radius: 14px;
+.kids-parent-btn {
+  flex: none; min-height: 44px; padding: 4px 14px; border-radius: 999px;
   border: 2px solid rgba(57, 36, 119, 0.35); background: rgba(255, 255, 255, 0.55);
-  color: var(--kids-ink); font-size: 11px; line-height: 1.2; font-weight: 700;
-  display: inline-flex; align-items: center; gap: 6px; text-align: left;
+  color: var(--kids-ink); font-size: 14px; font-weight: 700;
 }
-.kids-hold::before {
-  content: ""; position: absolute; inset: 0; transform-origin: left center;
-  transform: scaleX(var(--hold, 0)); background: var(--ls-lime); z-index: 0;
-}
-.kids-hold > * { position: relative; z-index: 1; }
-/* A long press must stay a press: no scrolling, text selection or iOS
-   callout menu, which would cancel the hold on phones. */
-.kids-hold, .kids-hold * {
-  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-  -webkit-tap-highlight-color: transparent;
-}
-.kids-hold.nudge { border-color: var(--ls-wine, #6B1E3A); }
-.kids-hold.nudge .kids-hold-sub { opacity: 1; color: var(--ls-wine, #6B1E3A); }
 .kids-main {
   flex: 1; min-height: 0; overflow-y: auto; padding: 8px 16px 24px;
   -webkit-overflow-scrolling: touch;
@@ -1550,8 +1535,6 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 .kids-feedback.ok { color: var(--ls-mastered, #22533D); }
 .kids-feedback.again { color: var(--ls-wine); }
 .kids-romaji-inline { font-size: 18px; color: var(--kids-ink); }
-.kids-parent { max-width: 560px; margin: 18px auto 0; }
-.kids-parent-toggle { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid rgba(57, 36, 119, 0.35); background: transparent; color: var(--kids-ink); font-weight: 700; }
 .kids-parent-body { margin-top: 10px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.7); font-size: 14px; color: var(--ls-ink); display: grid; gap: 8px; }
 .kids-parent-body p { margin: 0; }
 .kids-chip { min-height: 44px; padding: 0 14px; margin: 0 6px 0 0; border-radius: 999px; border: 2px solid var(--ls-purple); background: #fff; color: var(--ls-purple); font-weight: 700; }
@@ -1656,7 +1639,6 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 .kids-kana-big.pair { font-size: min(30vw, 120px); }
 .kids-kana-pair { display: inline-flex; align-items: baseline; gap: 0.12em; }
 .kids-kana-low { font-size: 0.72em; opacity: 0.85; }
-.kids-hold-sub { display: block; font-size: 10px; font-weight: 600; opacity: 0.75; }
 @media (orientation: landscape) and (max-height: 500px) {
   .kids-kana-big.pair { font-size: 72px; }
 }
@@ -1739,3 +1721,8 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 @media (max-height: 500px) {
   .chat-mascot { display: none; }
 }
+
+.kids-parent-layer { overflow-y: auto; }
+.kids-parent-card { max-width: 420px; max-height: 100%; overflow-y: auto; text-align: left; }
+.kids-parent-card .kids-gate-title { text-align: center; }
+.kids-leave { min-height: 64px; width: 100%; font-size: 20px; }
