@@ -2,7 +2,7 @@ import { Component, useEffect, useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { MASCOTS } from "./brandMascots.js";
 import { COURSES, COURSE_IDS, courseById, faceOf, isCourseId, showsAnswerHint, itemByChar, loadCoursePick, rowOf, saveCoursePick } from "./kidsCourses.js";
-import { answer, bandOf, buildQuiz, currentOf, isUnlocked, startRound, starsFor } from "./kidsQuiz.js";
+import { answer, bandOf, buildQuiz, currentOf, isUnlocked, shownOf, startRound, starsFor } from "./kidsQuiz.js";
 import { clearAllKids, clearProgress, loadProgress, recordRound, recordTrace, saveProgress, totalStars, tracedCount, withBand } from "./kidsProgress.js";
 import { strokesFor } from "./kidsTrace.js";
 import KidsTrace from "./KidsTrace.jsx";
@@ -141,6 +141,7 @@ function KidsMode({ ui, onExit }) {
   // Bumped whenever the child leaves a screen or a grown-up gate opens, so
   // sounds scheduled for the old screen never play.
   const epoch = useRef(0);
+  const pendingNext = useRef(null); // the "great!" -> next question step, so a parent-gate tap cannot strand it
   const gateOpen = useRef(false);
   const gateLockedUntil = useRef(0);
   const skipSave = useRef(false);
@@ -284,7 +285,8 @@ function KidsMode({ ui, onExit }) {
     setFeedback("ok");
     chime("ok");
     setRound(state);
-    later(() => {
+    const advance = () => {
+      pendingNext.current = null;
       setFeedback("");
       if (state.done) {
         const stars = starsFor(state);
@@ -294,7 +296,9 @@ function KidsMode({ ui, onExit }) {
       }
       const q = currentOf(state);
       if (q && canHear) play(q.target);
-    }, 900);
+    };
+    pendingNext.current = advance;
+    later(advance, 900);
   }
 
   function nextRowId() {
@@ -307,6 +311,7 @@ function KidsMode({ ui, onExit }) {
       setNote(kt("kidsGateWait"));
       return;
     }
+    if (pendingNext.current) pendingNext.current(); // finish the "great!" moment instead of freezing on it
     clearTimers();
     stopKidsVoice();
     gateOpen.current = true;
@@ -575,9 +580,8 @@ function KidsMode({ ui, onExit }) {
   }
 
   if (screen === "quiz" && round) {
-    const q = currentOf(round);
-    const shown = q || round.queue[round.queue.length - 1];
     const answered = feedback === "ok";
+    const shown = shownOf(round, feedback);
     const asked = Math.min(round.at + (answered ? 0 : 1), round.queue.length);
     const target = itemByChar(course, shown.target);
     return (
