@@ -1740,3 +1740,47 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--ls-purpl
 }
 .kids-main { background: var(--kids-bg); border-radius: 0 0 24px 24px; }
 .kids-main.kids-center { justify-content: safe center; }
+
+/* ===== 大人版配色（2026-12-13，老闆指定的 6 色參考）=====
+   只作用在 .app-shell（登入頁與大人版）。兒童版是另一棵 React 樹（不在 .app-shell 內），
+   繼續使用上面 :root 的 Lingostep tokens，不受影響。
+   來源色：#2A4343 深青、#416B66 青、#646756 橄欖灰、#F1D49A 奶黃、#D35E36 橘紅、#C0C29D 鼠尾草。
+   #D35E36 對白字只有 3.87:1（不到 4.5），所以「要放字」的地方用加深一階的鏽橘 #A8431F，
+   原色只用在不放字的裝飾。對比度由 colorContrast.test.js 檢查。 */
+.app-shell {
+  --ls-ink: #2A4343;
+  --ls-paper: #FBF4E2;
+  --ls-purple: #2A4343;
+  --ls-lime: #F1D49A;
+  --ls-lilac: #C0C29D;
+  --ls-coral: #D35E36;
+  --ls-wine: #A8431F;
+  --ls-line: #E3D6B6;
+  --ls-muted: #5B5E4B;
+  --ls-faint: #646756;
+  --ls-line-strong: #85866A;
+  --ad-primary: #416B66;
+  --ad-accent: #D35E36;
+  --bg: var(--ls-paper);
+  --paper: var(--ls-paper);
+  --panel: #FFFCF3;
+  --line: var(--ls-line);
+  --line-strong: var(--ls-line-strong);
+  --olive: var(--ls-purple);
+  --cyan: var(--ad-primary);
+  --orange: var(--ls-wine);
+  --pink: var(--ls-wine);
+  --magenta: var(--ls-wine);
+  --amber: var(--ls-coral);
+  --ink: var(--ls-ink);
+  --mute: var(--ls-muted);
+  --gray: var(--ls-muted);
+  background: var(--bg);
+  color: var(--ls-ink);
+}
+body:has(.app-shell) { background: #FBF4E2; }
+.app-shell .btn-primary,
+.app-shell .btn-ok { background: var(--ad-primary); border-color: var(--ad-primary); color: #FFFFFF; }
+.app-shell .btn-line { border-color: var(--ad-primary); color: var(--ad-primary); }
+.app-shell .nav-btn.active { border-bottom: 3px solid var(--ad-accent); }
+.app-shell .app-header { border-bottom: 3px solid var(--ad-accent); }
