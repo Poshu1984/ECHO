@@ -6,7 +6,7 @@ import { answer, bandOf, buildQuiz, currentOf, isUnlocked, startRound, starsFor 
 import { clearAllKids, clearProgress, loadProgress, recordRound, recordTrace, saveProgress, totalStars, tracedCount, withBand } from "./kidsProgress.js";
 import { strokesFor } from "./kidsTrace.js";
 import KidsTrace from "./KidsTrace.jsx";
-import { chime, hasRecordings, hasVoice, sayIn, sayZh, stopKidsVoice } from "./kidsVoice.js";
+import { audioPlan, chime, hasRecordings, hasVoice, preloadKidsAudio, sayIn, sayZh, stopKidsVoice } from "./kidsVoice.js";
 
 // Spoken to children who can't read yet; always Chinese (the native-language
 // side of this course), whatever the screen language is.
@@ -169,6 +169,7 @@ function KidsMode({ ui, onExit }) {
     let gone = false;
     setRecorded(false);
     hasRecordings(course).then((yes) => { if (!gone) setRecorded(yes); });
+    preloadKidsAudio(course, audioPlan(course).map((row) => row.text));
     return () => { gone = true; };
   }, [course]);
   useEffect(() => {
