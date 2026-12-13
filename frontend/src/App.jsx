@@ -33,7 +33,7 @@ import {
 import { codeOfSpeech, lookupBeats, lookupLocal, parseTranslatePayload, pairLang, speechOf, spokenSide } from "./translate.js";
 import { computeScore, fakeFriends, loadWeek, recordPractice } from "./score.js";
 import { isSaved, loadSaves, removeSave, savePassage } from "./bookmarks.js";
-import { closeMicStream, createRecognizer, micErrorKey, openMicStream, speechSupported } from "./speech.js";
+import { createRecognizer, ensureMicPermission, micErrorKey, speechSupported } from "./speech.js";
 import { rememberKey } from "./vary.js";
 import { loadMastery, recordAttempt, statsFor } from "./mastery.js";
 import {
@@ -183,7 +183,6 @@ export default function App() {
   useEffect(() => () => {
     try { recRef.current?.stop(); } catch { /* ignore */ }
     recRef.current = null;
-    closeMicStream();
   }, []);
 
   useEffect(() => {
@@ -423,7 +422,6 @@ export default function App() {
     if (id === tab) return;
     resetTrack();
     stopMic();
-    closeMicStream();
     setErr("");
     setTab(id);
   }
@@ -442,7 +440,6 @@ export default function App() {
     if (!text || busyRef.current) return;
     busyRef.current = true;
     stopMic();
-    closeMicStream();
     resetTrack();
     armAudio();
     setInput("");
@@ -651,27 +648,25 @@ export default function App() {
     beat.stop();
     stopDeviceSpeech();
     try {
-      await openMicStream();
+      await ensureMicPermission();
     } catch (error) {
       holdRef.current = false;
       listeningRef.current = false;
       setListening(false);
-      closeMicStream();
       setErr(tr(micErrorKey(error) || "micError"));
       return;
     }
     if (!holdRef.current) {
-      closeMicStream();
       listeningRef.current = false;
       setListening(false);
       return;
     }
     const rec = createRecognizer(lang.speech, {
       continuous: true,
-      onPartial: (text) => setInput(`${heldTextRef.current} ${text}`.trim()),
-      onFinal: (text) => {
-        heldTextRef.current = `${heldTextRef.current} ${text}`.trim();
-        setInput(heldTextRef.current);
+      shouldContinue: () => holdRef.current,
+      onText: (text) => {
+        heldTextRef.current = text;
+        setInput(text);
       },
       onError: (event) => {
         const key = micErrorKey(event);
@@ -692,7 +687,6 @@ export default function App() {
       holdRef.current = false;
       listeningRef.current = false;
       setListening(false);
-      closeMicStream();
       setErr(tr("micOff"));
       return;
     }
@@ -703,7 +697,6 @@ export default function App() {
       setListening(true);
     } catch (error) {
       holdRef.current = false;
-      closeMicStream();
       const key = micErrorKey(error);
       setErr(tr(key || "micError"));
       recRef.current = null;
@@ -718,11 +711,13 @@ export default function App() {
     holdRef.current = false;
     if (!wasHolding) return;
     endingHoldRef.current = true;
-    try { recRef.current?.stop(); } catch { /* ignore */ }
-    await new Promise((resolve) => setTimeout(resolve, 220));
-    const text = (heldTextRef.current || "").trim();
+    let heard = heldTextRef.current;
+    try {
+      const last = await recRef.current?.stop();
+      if (typeof last === "string" && last) heard = last;
+    } catch { /* ignore */ }
+    const text = (heard || "").trim();
     stopMic();
-    closeMicStream();
     heldTextRef.current = "";
     endingHoldRef.current = false;
     if (text) sendText(text);
@@ -1153,7 +1148,7 @@ export default function App() {
             {user.quota ? ` · ${user.plan}` : ""}
           </div>
         </div>
-        <button type="button" className="btn btn-kids shrink-0" onClick={() => { resetTrack(); stopMic(); closeMicStream(); setKidsOpen(true); }}>
+        <button type="button" className="btn btn-kids shrink-0" onClick={() => { resetTrack(); stopMic(); setKidsOpen(true); }}>
           <img src="/brand/mascots/nami-hello.svg" alt="" aria-hidden="true" width={30} height={34} />
           <span>{tr("kidsEntry")}</span>
         </button>

@@ -19,49 +19,113 @@ export function micErrorKey(error) {
   return "micError";
 }
 
-let mediaStream = null;
-
-export async function openMicStream() {
-  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return null;
-  if (mediaStream && mediaStream.getTracks().some((t) => t.readyState === "live")) return mediaStream;
-  mediaStream = await navigator.mediaDevices.getUserMedia({
-    audio: {
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-    },
-  });
-  return mediaStream;
-}
-
-export function closeMicStream() {
+// Ask for mic permission without keeping a second capture open: the browser's
+// speech engine opens the microphone itself, and holding our own stream at the
+// same time can starve it on some phones. Permission is remembered by the
+// browser, so the recognizer can start right after.
+export async function ensureMicPermission() {
+  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
   try {
-    (mediaStream?.getTracks() || []).forEach((track) => track.stop());
-  } catch { /* ignore */ }
-  mediaStream = null;
+    const status = await navigator.permissions?.query({ name: "microphone" });
+    if (status?.state === "granted") return;
+  } catch { /* permissions API missing: fall through and ask */ }
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  stream.getTracks().forEach((track) => track.stop());
 }
 
+export function joinText(...parts) {
+  return parts.map((part) => String(part || "").trim()).filter(Boolean).join(" ");
+}
+
+const FATAL_ERRORS = /not-allowed|service-not-allowed|audio-capture|language-not-supported/i;
+const MAX_RESTARTS = 40;
+const SETTLE_MS = 1800;
+
+// Wraps the browser recognizer for press-and-hold talking.
+// - Text is rebuilt from the whole result list each time, so engines that
+//   replay earlier results (some Android builds) cannot duplicate words.
+// - While handlers.shouldContinue() is true the recognizer is restarted when
+//   the engine ends on its own (pause, time limit), keeping what was heard.
+// - stop() waits for the engine's last result and returns everything heard,
+//   including words that never became "final" before the button was released.
 export function createRecognizer(lang, handlers = {}) {
   const Ctor = recognitionCtor();
   if (!Ctor) return null;
-  const rec = new Ctor();
-  rec.lang = lang || "en-US";
-  rec.interimResults = true;
-  rec.continuous = Boolean(handlers.continuous);
-  rec.maxAlternatives = 1;
-  rec.onresult = (event) => {
-    let interim = "";
-    let finalText = "";
-    for (let i = event.resultIndex; i < event.results.length; i += 1) {
-      const piece = event.results[i][0]?.transcript || "";
-      if (event.results[i].isFinal) finalText += piece;
-      else interim += piece;
-    }
-    const text = (finalText || interim).trim();
-    if (finalText) handlers.onFinal?.(finalText.trim());
-    else if (text) handlers.onPartial?.(text);
+  let committed = "";
+  let sessionFinal = "";
+  let interim = "";
+  let rec = null;
+  let stopped = false;
+  let fatal = false;
+  let restarts = 0;
+  let done = false;
+  const waiters = [];
+
+  const heard = () => joinText(committed, sessionFinal, interim);
+
+  function finish() {
+    if (done) return;
+    done = true;
+    handlers.onEnd?.();
+    waiters.splice(0).forEach((resolve) => resolve(heard()));
+  }
+
+  function spawn() {
+    const next = new Ctor();
+    next.lang = lang || "en-US";
+    next.interimResults = true;
+    next.continuous = Boolean(handlers.continuous);
+    next.maxAlternatives = 1;
+    next.onresult = (event) => {
+      let finals = "";
+      let partial = "";
+      for (let i = 0; i < event.results.length; i += 1) {
+        const piece = event.results[i][0]?.transcript || "";
+        if (event.results[i].isFinal) finals = joinText(finals, piece);
+        else partial = joinText(partial, piece);
+      }
+      sessionFinal = finals;
+      interim = partial;
+      handlers.onText?.(heard(), { final: !partial });
+    };
+    next.onerror = (event) => {
+      const code = String(event?.error || "");
+      if (/no-speech|aborted/i.test(code) && handlers.shouldContinue) return;
+      if (FATAL_ERRORS.test(code)) fatal = true;
+      handlers.onError?.(event);
+    };
+    next.onend = () => {
+      committed = heard();
+      sessionFinal = "";
+      interim = "";
+      const again = !stopped && !fatal && restarts < MAX_RESTARTS && handlers.shouldContinue?.();
+      if (!again) { finish(); return; }
+      restarts += 1;
+      setTimeout(() => {
+        if (stopped) { finish(); return; }
+        try { rec = spawn(); rec.start(); } catch (error) { handlers.onError?.(error); finish(); }
+      }, 120);
+    };
+    return next;
+  }
+
+  rec = spawn();
+  return {
+    start() { rec.start(); },
+    text: heard,
+    stop(timeoutMs = SETTLE_MS) {
+      stopped = true;
+      return new Promise((resolve) => {
+        if (done) { resolve(heard()); return; }
+        waiters.push(resolve);
+        setTimeout(() => { committed = heard(); sessionFinal = ""; interim = ""; finish(); }, timeoutMs);
+        try { rec.stop(); } catch { finish(); }
+      });
+    },
+    abort() {
+      stopped = true;
+      try { rec.abort(); } catch { /* ignore */ }
+      finish();
+    },
   };
-  rec.onerror = (event) => handlers.onError?.(event);
-  rec.onend = () => handlers.onEnd?.();
-  return rec;
 }
