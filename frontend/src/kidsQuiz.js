@@ -82,11 +82,19 @@ export function buildQuiz(rowId, progress, bandId, rng = Math.random, course = H
 }
 
 export function startRound(questions) {
-  return { queue: questions.slice(), at: 0, missed: [], firstTry: 0, asked: questions.length, wrongPicks: [], done: questions.length === 0 };
+  return { queue: questions.slice(), at: 0, missed: [], firstTry: 0, asked: questions.length, wrongPicks: [], lastRight: null, done: questions.length === 0 };
 }
 
 export function currentOf(state) {
   return state.done ? null : state.queue[state.at] || null;
+}
+
+// The question that belongs on screen. A right answer moves the round on at once, but for the
+// "great!" moment the screen must keep showing the question that was just answered: showing the
+// next one there would reveal its answer (the green "right" highlight) before the child has heard it.
+export function shownOf(state, feedback) {
+  if (feedback === "ok" && state.lastRight) return state.lastRight;
+  return currentOf(state) || state.queue[state.queue.length - 1];
 }
 
 // A wrong pick keeps the child on the same question (that option is greyed
@@ -103,6 +111,7 @@ export function answer(state, pick, rng = Math.random) {
         ...state,
         at,
         wrongPicks: [],
+        lastRight: q,
         firstTry: state.firstTry + (firstTime && state.at < state.asked ? 1 : 0),
         done: at >= state.queue.length,
       },
