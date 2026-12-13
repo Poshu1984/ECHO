@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isKidsPath, leaveKidsPath } from "./kidsEntry.js";
+import { HotkeyHelp, Kbd } from "./Hotkeys.jsx";
+import { ariaKeys, isMacPlatform, matchHotkey } from "./hotkeys.js";
 import { api, clearSession, loadUser, setSession } from "./api.js";
 import { shouldDropSession } from "./pwa/net.js";
 import { useOnline } from "./pwa/useOnline.js";
@@ -114,6 +116,10 @@ export default function App() {
   const inputRef = useRef(null);
   const keyHoldRef = useRef(false);
   const talkRef = useRef({});
+  const hkRef = useRef({}); // shortcuts that work right now: id -> handler (rebuilt on every render)
+  const helpRef = useRef(false);
+  const authFormRef = useRef(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [micReview, setMicReview] = useState(false);
   const listeningRef = useRef(false);
   const endingHoldRef = useRef(false);
@@ -738,14 +744,33 @@ export default function App() {
   talkRef.current = { begin: beginHoldMic, end: endHoldMic, active: tab === "chat" && !kidsOpen };
   useEffect(() => {
     function down(e) {
+      if (helpRef.current && e.key === "Escape") { e.preventDefault(); setHelpOpen(false); return; }
+      const id = matchHotkey(e);
+      if (id) {
+        const fn = hkRef.current[id];
+        if (!fn) return; // not available on this page: leave the browser's own Alt key alone
+        if (helpRef.current && id !== "help") { e.preventDefault(); return; }
+        e.preventDefault();
+        if (e.repeat) return;
+        if (id === "mic") {
+          if (keyHoldRef.current) return;
+          keyHoldRef.current = "KeyM";
+          talkRef.current.begin(e);
+          return;
+        }
+        fn();
+        return;
+      }
       if (!talkRef.current.active || !isTalkKey(e)) return;
       e.preventDefault();
       if (e.repeat || keyHoldRef.current) return;
-      keyHoldRef.current = true;
+      keyHoldRef.current = "Space";
       talkRef.current.begin(e);
     }
     function up(e) {
-      if (!keyHoldRef.current || (e.key !== " " && e.code !== "Space")) return;
+      if (!keyHoldRef.current) return;
+      const mine = keyHoldRef.current === "KeyM" ? e.code === "KeyM" : (e.key === " " || e.code === "Space");
+      if (!mine) return;
       e.preventDefault();
       keyHoldRef.current = false;
       talkRef.current.end();
@@ -1046,10 +1071,45 @@ export default function App() {
     }
   }, [highlight, tab, trackId]);
 
+  // Keyboard shortcuts (Alt + key). hk() registers the handler for this render and returns the key cap for the
+  // button that owns it; a disabled button, or a second button asking for the same key, gets no key cap.
+  const hotkeys = {};
+  hkRef.current = hotkeys;
+  helpRef.current = helpOpen;
+  const mac = isMacPlatform();
+  const hk = (id, fn, disabled = false) => {
+    if (disabled || hotkeys[id]) return null;
+    hotkeys[id] = fn;
+    return <Kbd id={id} mac={mac} />;
+  };
+  const HK_ORDER = ["primary", "mic", "next", "fresh", "listen", "loop", "stop", "reveal", "zh", "save", "rate", "score", "switchAuth", "install", "kids", "logout", "help"];
+  const HK_NAMES = {
+    primary: tr("hkPrimary"), mic: tr("holdMic"), next: tr("next"), fresh: tr("hkFresh"), listen: tr("listen"), loop: tr("loop"), stop: tr("stop"),
+    reveal: tr("reveal"), zh: tr("hkZh"), save: tr("save"), rate: tr("hkRate"), score: tr("scoreHow"), switchAuth: tr("hkSwitch"), install: tr("install"),
+    kids: tr("kidsEntry"), logout: tr("logout"), help: tr("hkHelp"),
+  };
+  const toggleHelp = () => setHelpOpen((v) => !v);
+  const cycleRate = () => {
+    const order = ["slow", "normal", "fast"];
+    setRate(order[(order.indexOf(rate) + 1) % order.length]);
+    trackRef.current = { id: "", tokens: [], text: "", mode: "", key: "" };
+  };
+  const openKids = () => { resetTrack(); stopMic(); setHelpOpen(false); setKidsOpen(true); };
+  const doLogout = () => { resetTrack(); stopMic(); setHelpOpen(false); clearSession(); setUser(null); };
+  const helpView = () => (helpOpen ? (
+    <HotkeyHelp
+      mac={mac}
+      tr={tr}
+      onClose={() => setHelpOpen(false)}
+      tabs={(user ? nav : []).map((n, i) => ({ id: `tab${i + 1}`, name: n.label })).filter((r) => hotkeys[r.id])}
+      actions={HK_ORDER.filter((id) => hotkeys[id]).map((id) => ({ id, name: HK_NAMES[id] }))}
+    />
+  ) : null);
+
   if (!user) {
     return (
       <div className="app-shell is-auth items-center justify-center">
-        <form onSubmit={submitAuth} className="panel w-full max-w-md p-5 flex flex-col min-h-0 my-auto">
+        <form ref={authFormRef} onSubmit={submitAuth} className="panel w-full max-w-md p-5 flex flex-col min-h-0 my-auto">
           <div className="brand-login-lockup">
             <img src="/brand/adult/logo/mark-primary.svg" alt="" width={64} height={64} className="brand-seal brand-seal-lg" />
             <span className="brand-name brand-name-lg">ECHO</span>
@@ -1065,19 +1125,21 @@ export default function App() {
             <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} className="field mt-1" />
           </label>
           {authErr && <p className="mag text-sm mt-2">{authErr}</p>}
-          <button className="btn btn-primary w-full mt-4">{authMode === "login" ? tr("enter") : tr("create")}</button>
+          <button className="btn btn-primary w-full mt-4">{authMode === "login" ? tr("enter") : tr("create")}{hk("primary", () => authFormRef.current?.requestSubmit())}</button>
           <button type="button" className="btn btn-ghost w-full mt-2 text-sm" onClick={() => setAuthMode(authMode === "login" ? "register" : "login")}>
-            {authMode === "login" ? tr("needAccount") : tr("haveAccount")}
+            {authMode === "login" ? tr("needAccount") : tr("haveAccount")}{hk("switchAuth", () => setAuthMode(authMode === "login" ? "register" : "login"))}
           </button>
           {!standalone && (
             <>
               <button type="button" onClick={installApp} className="btn btn-line w-full mt-2">
-                {tr("install")}
+                {tr("install")}{hk("install", installApp)}
               </button>
               {installHint && <p className="text-sm mt-2 text-[var(--mute)]">{tr("installHint")}</p>}
             </>
           )}
+          <button type="button" className="btn btn-ghost hk-open w-full mt-2 text-sm" onClick={toggleHelp}>⌨ {tr("hkTitle")}{hk("help", toggleHelp)}</button>
         </form>
+        {helpView()}
       </div>
     );
   }
@@ -1192,23 +1254,27 @@ export default function App() {
             {user.quota ? ` · ${user.plan}` : ""}
           </div>
         </div>
-        <button type="button" className="btn btn-kids shrink-0" onClick={() => { resetTrack(); stopMic(); setKidsOpen(true); }}>
+        <button type="button" className="btn btn-kids shrink-0" onClick={openKids}>
           <img src="/brand/adult/mascots/nami-hello.svg" alt="" aria-hidden="true" width={30} height={34} />
-          <span>{tr("kidsEntry")}</span>
+          <span>{tr("kidsEntry")}</span>{hk("kids", openKids)}
         </button>
-        <button className="btn btn-ghost shrink-0" style={{ minHeight: 44, padding: "0 12px" }} onClick={() => { resetTrack(); stopMic(); clearSession(); setUser(null); }}>
-          {tr("logout")}
+        <button type="button" className="btn btn-ghost hk-open shrink-0" style={{ minHeight: 44, padding: "0 12px" }} onClick={toggleHelp} aria-label={tr("hkTitle")} title={tr("hkTitle")}>
+          ⌨{hk("help", toggleHelp)}
+        </button>
+        <button className="btn btn-ghost shrink-0" style={{ minHeight: 44, padding: "0 12px" }} onClick={doLogout}>
+          {tr("logout")}{hk("logout", doLogout)}
         </button>
       </header>
       {!online && <p role="status" className="offline-banner">{tr("offlineBanner")}</p>}
       <nav className="app-nav">
-        {nav.map((n) => {
+        {nav.map((n, i) => {
           const closed = ["vocab", "examples", "scenes", "exams"].includes(n.id) && !canAccess(user, n.id);
           return (
-            <button key={n.id} onClick={() => { if (!closed) goTab(n.id); }}
+            <button key={n.id} onClick={() => { if (!closed) goTab(n.id); }} aria-keyshortcuts={ariaKeys(`tab${i + 1}`)}
               className={`nav-btn ${tab === n.id ? "active" : ""} ${closed ? "lock" : ""}`}>
               <span className="nav-ico" aria-hidden="true" style={{ "--ico": `url(${navIconUrl(n.icon)})` }} />
               <span className="nav-label">{n.label}</span>
+              {hk(`tab${i + 1}`, () => { if (!closed) goTab(n.id); })}
             </button>
           );
         })}
@@ -1286,7 +1352,7 @@ export default function App() {
               </>
             )}
             {voiceNote && <p className="notice">{voiceNote}</p>}
-            <button onClick={() => speak((GREET[lang.code] || GREET.en).text)} className="btn btn-line">{tr("listen")}</button>
+            <button onClick={() => speak((GREET[lang.code] || GREET.en).text)} className="btn btn-line">{tr("listen")}{hk("listen", () => speak((GREET[lang.code] || GREET.en).text))}</button>
             {user.role === "admin" && <VoiceLab tutor={tutor} lang={lang} speakRate={speakRate} />}
             {user.role === "admin" && (
               <div>
@@ -1320,7 +1386,7 @@ export default function App() {
               {msgs.length === 0 && (
                 <div className="empty-pane">
                   <img className="chat-mascot" {...mascotImg(partnerFor(lang.code), "hello", "(max-height: 700px) 96px, 132px")} alt="" decoding="async" />
-                  <button className="btn btn-accent w-full max-w-sm" disabled={busy} onClick={startChat}>{busy ? "…" : tr("startChat")}</button>
+                  <button className="btn btn-accent w-full max-w-sm" disabled={busy} onClick={startChat}>{busy ? "…" : tr("startChat")}{hk("primary", startChat, busy || Boolean(input.trim()))}</button>
                 </div>
               )}
               {msgs.map((m, i) => (
@@ -1392,8 +1458,9 @@ export default function App() {
                 >
                   <MicIcon />
                   <span className="btn-mic-label">{listening ? tr("listeningHold") : tr("holdMic")}</span>
+                  {hk("mic", () => {}, busy)}
                 </button>
-                <button disabled={busy} onClick={send} className="btn btn-primary">{tr("send")}</button>
+                <button disabled={busy} onClick={send} className="btn btn-primary">{tr("send")}{hk("primary", send, busy)}</button>
               </div>
             </div>
             <p className="mic-hint" role="status">{micReview ? tr("micReview") : `${tr("micBtHint")} ${tr("micHotkey")}`}</p>
@@ -1420,7 +1487,7 @@ export default function App() {
                 />
                 <div className="story-empty-copy">
                   <p>{tr("storyHint")}</p>
-                  <button className="btn btn-accent w-full max-w-sm" disabled={busy} onClick={generatePassage}>{busy ? "…" : tr("playStory")}</button>
+                  <button className="btn btn-accent w-full max-w-sm" disabled={busy} onClick={generatePassage}>{busy ? "…" : tr("playStory")}{hk("primary", generatePassage, busy)}</button>
                   {err && <p className="notice">{err}</p>}
                 </div>
               </div>
@@ -1473,13 +1540,13 @@ export default function App() {
                   })}
                 </div>
                 <div className="story-tools">
-                  <button className="btn btn-accent btn-mini" onClick={() => playPassageFrom(0, beat.loop, passage)}>{tr("playAll")}</button>
-                  <button className="btn btn-ghost btn-mini" onClick={() => resetTrack()}>{tr("stop")}</button>
-                  <button className="btn btn-ghost btn-mini" onClick={() => setShowZh((v) => !v)}>{showZh ? tr("hideZh") : tr("showZh")}</button>
-                  <button className="btn btn-line btn-mini" onClick={() => setSaves(savePassage(passage))}>{isSaved(passage.id) ? tr("saved") : tr("save")}</button>
-                  <button className="btn btn-ghost btn-mini" disabled={busy} onClick={generatePassage}>{tr("newPassage")}</button>
+                  <button className="btn btn-accent btn-mini" onClick={() => playPassageFrom(0, beat.loop, passage)}>{tr("playAll")}{hk("listen", () => playPassageFrom(0, beat.loop, passage))}</button>
+                  <button className="btn btn-ghost btn-mini" onClick={() => resetTrack()}>{tr("stop")}{hk("stop", () => resetTrack())}</button>
+                  <button className="btn btn-ghost btn-mini" onClick={() => setShowZh((v) => !v)}>{showZh ? tr("hideZh") : tr("showZh")}{hk("zh", () => setShowZh((v) => !v))}</button>
+                  <button className="btn btn-line btn-mini" onClick={() => setSaves(savePassage(passage))}>{isSaved(passage.id) ? tr("saved") : tr("save")}{hk("save", () => setSaves(savePassage(passage)))}</button>
+                  <button className="btn btn-ghost btn-mini" disabled={busy} onClick={generatePassage}>{tr("newPassage")}{hk("fresh", generatePassage, busy)}</button>
                   {["slow", "normal", "fast"].map((id) => (
-                    <button key={id} className={`btn btn-mini ${rate === id ? "btn-accent" : "btn-ghost"}`} onClick={() => { setRate(id); trackRef.current = { id: "", tokens: [], text: "", mode: "", key: "" }; }}>{tr(id)}</button>
+                    <button key={id} className={`btn btn-mini ${rate === id ? "btn-accent" : "btn-ghost"}`} onClick={() => { setRate(id); trackRef.current = { id: "", tokens: [], text: "", mode: "", key: "" }; }}>{tr(id)}{rate === id ? hk("rate", cycleRate) : null}</button>
                   ))}
                   {err && <p className="notice w-full">{err}</p>}
                 </div>
@@ -1531,20 +1598,20 @@ export default function App() {
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-2 mt-3 shrink-0">
-                  <button className="btn btn-primary" disabled={!articleQ || drillChecked} onClick={() => checkDrill("articles", articleQ)}>{tr("check")}</button>
+                  <button className="btn btn-primary" disabled={!articleQ || drillChecked} onClick={() => checkDrill("articles", articleQ)}>{tr("check")}{hk("primary", () => checkDrill("articles", articleQ), !articleQ || drillChecked)}</button>
                   <button className="btn btn-ghost" disabled={busy} onClick={advanceArticle}>
-                    {drillChecked && articleQIndex < (article.questions || []).length - 1 ? tr("nextQuestion") : tr("newArticle")}
+                    {drillChecked && articleQIndex < (article.questions || []).length - 1 ? tr("nextQuestion") : tr("newArticle")}{hk("next", advanceArticle, busy)}
                   </button>
                 </div>
                 <div className="story-tools mt-2">
-                  <button className="btn btn-line btn-mini" onClick={() => playArticleFrom(0, null, article)}>{tr("listenArticle")}</button>
-                  <button className="btn btn-ghost btn-mini" onClick={() => resetTrack()}>{tr("stop")}</button>
-                  <button className="btn btn-ghost btn-mini" onClick={() => setShowZh((v) => !v)}>{showZh ? tr("hideZh") : tr("showZh")}</button>
+                  <button className="btn btn-line btn-mini" onClick={() => playArticleFrom(0, null, article)}>{tr("listenArticle")}{hk("listen", () => playArticleFrom(0, null, article))}</button>
+                  <button className="btn btn-ghost btn-mini" onClick={() => resetTrack()}>{tr("stop")}{hk("stop", () => resetTrack())}</button>
+                  <button className="btn btn-ghost btn-mini" onClick={() => setShowZh((v) => !v)}>{showZh ? tr("hideZh") : tr("showZh")}{hk("zh", () => setShowZh((v) => !v))}</button>
                 </div>
               </>
             )}
             {!article && (
-              <button className="btn btn-accent w-full mt-3 shrink-0" disabled={busy} onClick={() => nextArticle(true)}>{busy ? "…" : tr("newArticle")}</button>
+              <button className="btn btn-accent w-full mt-3 shrink-0" disabled={busy} onClick={() => nextArticle(true)}>{busy ? "…" : tr("newArticle")}{hk("fresh", () => nextArticle(true), busy)}</button>
             )}
             {err && <p className="notice mt-2 shrink-0">{err}</p>}
           </section>
@@ -1630,7 +1697,7 @@ export default function App() {
                   }
                 }}
               />
-              <button type="submit" disabled={busy} className="btn btn-primary">{busy ? "…" : tr("lookup")}</button>
+              <button type="submit" disabled={busy} className="btn btn-primary">{busy ? "…" : tr("lookup")}{hk("primary", lookupTranslate, busy)}</button>
             </form>
           </section>
         )}
@@ -1669,12 +1736,12 @@ export default function App() {
                   )}
                 </div>
                 <div className="grid grid-cols-3 gap-2 mt-3 shrink-0">
-                  <button className="btn btn-primary" disabled={drillChecked} onClick={() => checkDrill("vocab", v)}>{tr("check")}</button>
-                  <button className="btn btn-ghost" disabled={busy} onClick={() => nextVocab(true)}>{tr("next")}</button>
-                  <button className="btn btn-ghost" onClick={() => playTokens("vocab-word", v.word, vocabTokens, 0, null)}>{tr("listen")}</button>
+                  <button className="btn btn-primary" disabled={drillChecked} onClick={() => checkDrill("vocab", v)}>{tr("check")}{hk("primary", () => checkDrill("vocab", v), drillChecked)}</button>
+                  <button className="btn btn-ghost" disabled={busy} onClick={() => nextVocab(true)}>{tr("next")}{hk("next", () => nextVocab(true), busy)}</button>
+                  <button className="btn btn-ghost" onClick={() => playTokens("vocab-word", v.word, vocabTokens, 0, null)}>{tr("listen")}{hk("listen", () => playTokens("vocab-word", v.word, vocabTokens, 0, null))}</button>
                 </div>
                 {drillChecked && (
-                  <button className="btn btn-ghost w-full mt-2 shrink-0" onClick={() => setShowAns(true)}>{tr("reveal")}</button>
+                  <button className="btn btn-ghost w-full mt-2 shrink-0" onClick={() => setShowAns(true)}>{tr("reveal")}{hk("reveal", () => setShowAns(true))}</button>
                 )}
               </>
             )}
@@ -1702,12 +1769,12 @@ export default function App() {
                   {review(ex)}
                 </div>
                 <div className="grid grid-cols-2 gap-2 mt-3 shrink-0">
-                  <button className="btn btn-primary" disabled={drillChecked} onClick={() => checkDrill("examples", ex)}>{tr("check")}</button>
-                  <button className="btn btn-ghost" disabled={busy} onClick={() => nextExample(true)}>{tr("next")}</button>
+                  <button className="btn btn-primary" disabled={drillChecked} onClick={() => checkDrill("examples", ex)}>{tr("check")}{hk("primary", () => checkDrill("examples", ex), drillChecked)}</button>
+                  <button className="btn btn-ghost" disabled={busy} onClick={() => nextExample(true)}>{tr("next")}{hk("next", () => nextExample(true), busy)}</button>
                 </div>
                 <div className="grid grid-cols-2 gap-2 mt-2 shrink-0">
-                  <button className="btn btn-line" onClick={() => playTokens("example", ex.sentence, exampleTokens, 0, null)}>{tr("listen")}</button>
-                  <button className={`btn ${beat.loop && trackId === "example" ? "btn-line" : "btn-ghost"}`} onClick={() => playTokens("example", ex.sentence, exampleTokens, 0, [0, exampleTokens.length - 1])}>{tr("loop")}</button>
+                  <button className="btn btn-line" onClick={() => playTokens("example", ex.sentence, exampleTokens, 0, null)}>{tr("listen")}{hk("listen", () => playTokens("example", ex.sentence, exampleTokens, 0, null))}</button>
+                  <button className={`btn ${beat.loop && trackId === "example" ? "btn-line" : "btn-ghost"}`} onClick={() => playTokens("example", ex.sentence, exampleTokens, 0, [0, exampleTokens.length - 1])}>{tr("loop")}{hk("loop", () => playTokens("example", ex.sentence, exampleTokens, 0, [0, exampleTokens.length - 1]))}</button>
                 </div>
               </>
             )}
@@ -1742,11 +1809,11 @@ export default function App() {
                   )}
                 </div>
                 <div className="grid grid-cols-2 gap-2 mt-3 shrink-0">
-                  <button className="btn btn-primary" disabled={drillChecked} onClick={() => checkDrill("scenes", scene)}>{tr("check")}</button>
-                  <button className="btn btn-ghost" disabled={busy} onClick={() => nextScene(true)}>{tr("next")}</button>
+                  <button className="btn btn-primary" disabled={drillChecked} onClick={() => checkDrill("scenes", scene)}>{tr("check")}{hk("primary", () => checkDrill("scenes", scene), drillChecked)}</button>
+                  <button className="btn btn-ghost" disabled={busy} onClick={() => nextScene(true)}>{tr("next")}{hk("next", () => nextScene(true), busy)}</button>
                 </div>
                 {drillChecked && (
-                  <button className="btn btn-ghost w-full mt-2 shrink-0" onClick={() => playTokens("scene", scene.prompt, sceneTokens, 0, null)}>{tr("listen")}</button>
+                  <button className="btn btn-ghost w-full mt-2 shrink-0" onClick={() => playTokens("scene", scene.prompt, sceneTokens, 0, null)}>{tr("listen")}{hk("listen", () => playTokens("scene", scene.prompt, sceneTokens, 0, null))}</button>
                 )}
               </>
             )}
@@ -1780,14 +1847,14 @@ export default function App() {
                         onToken={(tok) => playTokens("examAnswer", examAnswer.text, examAnswerTokens, tok, null)}
                       />
                       <button type="button" className="btn btn-line answer-sentence-play" onClick={() => playTokens("examAnswer", examAnswer.text, examAnswerTokens, 0, null)}>
-                        <span aria-hidden="true">🔊</span> {tr(examAnswer.filled ? "listenAnswer" : "listenAnswerOnly")}
+                        <span aria-hidden="true">🔊</span> {tr(examAnswer.filled ? "listenAnswer" : "listenAnswerOnly")}{hk("listen", () => playTokens("examAnswer", examAnswer.text, examAnswerTokens, 0, null))}
                       </button>
                     </div>
                   ) : null}
                 </div>
                 <div className="grid grid-cols-2 gap-2 mt-3 shrink-0">
-                  <button className="btn btn-primary" disabled={drillChecked} onClick={() => checkDrill("exams", item)}>{tr("check")}</button>
-                  <button className="btn btn-ghost" disabled={busy} onClick={() => nextExam(true)}>{tr("next")}</button>
+                  <button className="btn btn-primary" disabled={drillChecked} onClick={() => checkDrill("exams", item)}>{tr("check")}{hk("primary", () => checkDrill("exams", item), drillChecked)}</button>
+                  <button className="btn btn-ghost" disabled={busy} onClick={() => nextExam(true)}>{tr("next")}{hk("next", () => nextExam(true), busy)}</button>
                 </div>
               </>
             )}
@@ -1829,7 +1896,7 @@ export default function App() {
                   <>
                     <p className="display text-3xl">{score.total}</p>
                     <p className="text-sm text-[var(--mute)]">{tr("weekScore")} · {week.week}</p>
-                    <button className="btn btn-ghost mt-3" onClick={() => setScoreOpen((v) => !v)}>{tr("scoreHow")}</button>
+                    <button className="btn btn-ghost mt-3" onClick={() => setScoreOpen((v) => !v)}>{tr("scoreHow")}{hk("score", () => setScoreOpen((v) => !v))}</button>
                     {scoreOpen && (
                       <ul className="score-bars mt-3">
                         {[
@@ -1867,6 +1934,7 @@ export default function App() {
         )}
       </main>
       </LearnLangContext.Provider>
+      {helpView()}
     </div>
   );
 }
