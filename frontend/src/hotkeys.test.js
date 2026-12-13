@@ -94,9 +94,9 @@ describe("touch devices (phones and tablets) get no hotkey UI", () => {
   it("no window (server/test) is not touch", () => {
     assert.equal(isTouchDevice(undefined), false);
   });
-  it("App hides the key caps, the keyboard button and the help sheet on touch", () => {
+  it("App shows no key cap on any button, and hides the keyboard button and help sheet on touch", () => {
     const src = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
-    assert.match(src, /if \(touch \|\| disabled \|\| hotkeys\[id\]\) return null;|if \(disabled \|\| hotkeys\[id\]\) return null;\s*hotkeys\[id\] = fn;\s*return touch \? null/);
+    assert.doesNotMatch(src, /<Kbd/);
     assert.match(src, /\{!touch && \(?\s*<button[^>]*hk-open/);
     assert.match(src, /helpOpen && !touch/);
   });

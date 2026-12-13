@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isKidsPath, leaveKidsPath } from "./kidsEntry.js";
-import { HotkeyHelp, Kbd } from "./Hotkeys.jsx";
+import { HotkeyHelp } from "./Hotkeys.jsx";
 import { TOUCH_QUERY, ariaKeys, isMacPlatform, isTouchDevice, matchHotkey } from "./hotkeys.js";
 import { api, clearSession, loadUser, setSession } from "./api.js";
 import { shouldDropSession } from "./pwa/net.js";
@@ -1079,8 +1079,8 @@ export default function App() {
     }
   }, [highlight, tab, trackId]);
 
-  // Keyboard shortcuts (Alt + key). hk() registers the handler for this render and returns the key cap for the
-  // button that owns it; a disabled button, or a second button asking for the same key, gets no key cap.
+  // Keyboard shortcuts (Alt + key). hk() registers the handler for this render. Buttons no longer show a key cap
+  // (2026-12-13, owner's request); the list of keys lives in the help sheet (Alt + / or the keyboard button).
   const hotkeys = {};
   hkRef.current = hotkeys;
   helpRef.current = helpOpen;
@@ -1088,7 +1088,7 @@ export default function App() {
   const hk = (id, fn, disabled = false) => {
     if (disabled || hotkeys[id]) return null;
     hotkeys[id] = fn;
-    return touch ? null : <Kbd id={id} mac={mac} />;
+    return null;
   };
   const HK_ORDER = ["primary", "mic", "next", "fresh", "listen", "loop", "stop", "reveal", "zh", "save", "rate", "score", "switchAuth", "install", "kids", "logout", "help"];
   const HK_NAMES = {
