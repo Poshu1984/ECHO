@@ -1784,3 +1784,34 @@ body:has(.app-shell) { background: #FBF4E2; }
 .app-shell .btn-line { border-color: var(--ad-primary); color: var(--ad-primary); }
 .app-shell .nav-btn.active { border-bottom: 3px solid var(--ad-accent); }
 .app-shell .app-header { border-bottom: 3px solid var(--ad-accent); }
+
+/* ===== 鍵盤快速鍵提示（Alt＋鍵）===== */
+.kbd {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  margin-left: .45em; padding: 0 .38em; min-width: 1.6em; height: 1.4em;
+  border: 1.5px solid currentColor; border-radius: 6px; background: rgba(255, 255, 255, .28);
+  font: 700 .68rem/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0;
+  white-space: nowrap; vertical-align: middle; opacity: .92; pointer-events: none;
+}
+.btn-primary .kbd { background: rgba(255, 255, 255, .18); }
+.nav-btn { position: relative; }
+.nav-btn .kbd { position: absolute; top: 3px; right: 3px; margin: 0; height: 1.25em; min-width: 1.35em; padding: 0 .28em; font-size: .6rem; background: rgba(255, 255, 255, .7); color: var(--ls-ink); border-color: var(--ls-line-strong); }
+.nav-btn.active .kbd { background: rgba(255, 255, 255, .55); }
+.hk-layer { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(42, 67, 67, .5); }
+.hk-card { width: min(560px, 100%); max-height: 88dvh; overflow: auto; padding: 18px; }
+.hk-card h2 { margin: 0 0 6px; }
+.hk-card h3 { margin: 14px 0 6px; font-size: .9rem; color: var(--ls-muted); }
+.hk-hint { margin: 6px 0 0; font-size: .85rem; color: var(--ls-muted); }
+.hk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.hk-tabs { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.hk-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.hk-row .kbd { opacity: 1; background: var(--ls-paper); }
+/* phones and tablets without a physical keyboard: no key caps */
+@media (hover: none) and (pointer: coarse) { .app-shell .kbd { display: none; } .hk-layer .kbd { display: inline-flex; } }
+/* key cap placement: below the label in the tall composer buttons; nav caps sit above the icon */
+.composer .btn .kbd { margin: 4px 0 0; }
+.composer .btn.btn-primary { flex-direction: column; }
+.nav-btn .nav-ico { margin-top: 7px; }
+.nav-btn .kbd { top: 2px; right: 50%; transform: translateX(50%); }
+/* a narrow window has no room for caps in the header (Alt+K / Alt+L / Alt+/ still work) */
+@media (max-width: 560px) { .app-header .kbd, .app-header .hk-open { display: none; } }
