@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { readFileSync } from "node:fs";
-import { HOTKEY_CODES, RESERVED_CODES, TAB_CODES, ariaKeys, isMacPlatform, keyLabel, matchHotkey } from "./hotkeys.js";
+import { HOTKEY_CODES, RESERVED_CODES, TAB_CODES, ariaKeys, isMacPlatform, isTouchDevice, keyLabel, matchHotkey } from "./hotkeys.js";
 
 const ev = (code, mods = {}) => ({ code, key: "x", altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, isComposing: false, ...mods });
 
@@ -80,5 +80,24 @@ describe("App.jsx only registers keys that exist", () => {
     const nonTab = Object.keys(HOTKEY_CODES).filter((id) => !id.startsWith("tab") && id !== "help");
     for (const id of nonTab) assert.ok(used.has(id), `${id} is in the key map but no button uses it`);
     assert.match(src, /hk\(`tab\$\{i \+ 1\}`/);
+  });
+});
+
+describe("touch devices (phones and tablets) get no hotkey UI", () => {
+  const win = (map) => ({ matchMedia: (q) => ({ matches: !!map[q] }) });
+  it("coarse primary pointer without hover is touch", () => {
+    assert.equal(isTouchDevice(win({ "(hover: none) and (pointer: coarse)": true })), true);
+  });
+  it("a laptop or desktop (fine pointer, hover) is not touch", () => {
+    assert.equal(isTouchDevice(win({})), false);
+  });
+  it("no window (server/test) is not touch", () => {
+    assert.equal(isTouchDevice(undefined), false);
+  });
+  it("App hides the key caps, the keyboard button and the help sheet on touch", () => {
+    const src = readFileSync(new URL("./App.jsx", import.meta.url), "utf8");
+    assert.match(src, /if \(touch \|\| disabled \|\| hotkeys\[id\]\) return null;|if \(disabled \|\| hotkeys\[id\]\) return null;\s*hotkeys\[id\] = fn;\s*return touch \? null/);
+    assert.match(src, /\{!touch && \(?\s*<button[^>]*hk-open/);
+    assert.match(src, /helpOpen && !touch/);
   });
 });
