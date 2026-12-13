@@ -6,6 +6,7 @@
 //   2. otherwise the device's own voice for that language (speechSynthesis),
 //   3. otherwise nothing: the screen still works and says there is no voice.
 // Every function takes the course last; leaving it out means hiragana.
+import { playSfx } from "./sfx.js";
 import { COURSES, DEFAULT_COURSE } from "./kidsCourses.js";
 
 const HIRAGANA = COURSES[DEFAULT_COURSE];
@@ -194,28 +195,7 @@ export function sayZh(text, maxMs = 4000) {
   });
 }
 
-// Tiny generated sound effects (no files, no network): a bright two-note
-// chime for a right answer, one soft low note for "try again".
-let fx = null;
+// Right / try-again sounds now come from the shared sound design (sfx.js).
 export function chime(kind) {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    fx = fx || new Ctx();
-    if (fx.state === "suspended") fx.resume();
-    const notes = kind === "ok" ? [[784, 0], [1047, 0.12]] : [[262, 0]];
-    for (const [freq, at] of notes) {
-      const o = fx.createOscillator();
-      const g = fx.createGain();
-      o.type = "sine";
-      o.frequency.value = freq;
-      const t0 = fx.currentTime + at;
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(kind === "ok" ? 0.25 : 0.12, t0 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
-      o.connect(g).connect(fx.destination);
-      o.start(t0);
-      o.stop(t0 + 0.32);
-    }
-  } catch { /* sound effects are optional */ }
+  playSfx(kind === "ok" ? "right" : "wrong");
 }
