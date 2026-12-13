@@ -217,7 +217,7 @@ input, select, textarea {
   min-height: 40px;
   padding: 6px 4px;
   border-radius: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong, var(--line));
   background: var(--paper);
   font-size: 12px;
   font-weight: 800;
@@ -237,7 +237,7 @@ input, select, textarea {
 .field {
   width: 100%;
   background: var(--paper);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong, var(--line));
   padding: 10px 12px;
   border-radius: 10px;
 }
@@ -511,7 +511,7 @@ input, select, textarea {
   line-height: 1.55;
 }
 .zh-lit { color: var(--olive); font-weight: 750; }
-.zh-rest { color: var(--line); font-weight: 500; }
+.zh-rest { color: var(--ls-faint, var(--mute)); font-weight: 500; }
 @keyframes beat-bounce {
   0% { transform: translateY(2px) scale(1); }
   45% { transform: translateY(-6px) scale(1.12); }
@@ -1257,10 +1257,14 @@ input, select, textarea {
   --ls-muted: #575268;
   --ls-retry: #772238;
   --ls-retry-bg: #FFE4DF;
+  /* Contrast-checked (see colorContrast.test.js): borders of controls need 3:1, readable-but-quiet text 4.5:1. */
+  --ls-line-strong: #7F7699;
+  --ls-faint: #6F6A82;
   --bg: var(--ls-paper);
   --paper: var(--ls-paper);
   --panel: #FFFFFF;
   --line: var(--ls-line);
+  --line-strong: var(--ls-line-strong);
   --olive: var(--ls-purple);
   --cyan: var(--ls-purple);
   --orange: var(--ls-purple);
