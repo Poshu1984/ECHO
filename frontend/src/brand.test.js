@@ -10,7 +10,7 @@ describe("ECHO brand assets", () => {
   it("ships the logo, app icons and UI icons the app references", () => {
     for (const file of [
       "brand/logo/mark-primary.svg", "brand/mascots/lingostep-lineup.png",
-      "brand/adult/logo/mark-primary.svg", "brand/adult/mascots/lingostep-lineup.png", "brand/adult/mascots/nami-hello.svg",
+      "brand/app-adult/lingostep-192.png", "brand/app-adult/lingostep-512.png", "brand/app-adult/lingostep-maskable-512.png", "brand/app-adult/favicon.svg", "brand/app-adult/favicon.ico", "brand/adult/logo/mark-primary.svg", "brand/adult/mascots/lingostep-lineup.png", "brand/adult/mascots/nami-hello.svg",
       "brand/app/lingostep-180.png", "brand/app/lingostep-192.png", "brand/app/lingostep-512.png", "brand/app/favicon.svg",
       ...["speak", "listen", "read", "grammar", "write", "retry", "confused", "review", "mastered"].map((n) => `brand/icons/${n}.svg`),
     ]) assert.ok(existsSync(new URL(file, pub)), file);

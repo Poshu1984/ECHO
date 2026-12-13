@@ -1,0 +1,31 @@
+{
+  "name": "ECHO 兒童版",
+  "short_name": "ECHO 兒童",
+  "description": "ECHO 兒童版：字母、五十音、韓文字母，邊玩邊學。",
+  "start_url": "/kids/",
+  "display": "standalone",
+  "background_color": "#FAF8F2",
+  "theme_color": "#FAF8F2",
+  "icons": [
+    {
+      "src": "/brand/app/lingostep-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/app/lingostep-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/app/lingostep-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "/kids/",
+  "scope": "/kids/"
+}

@@ -11,11 +11,11 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 // Small static files the app needs on first paint, plus mascots used by story
 // and kids screens. Fonts are deliberately not precached (CJK fonts are split
 // into ~100 slices; the runtime cache keeps the ones a learner actually uses).
-const PUBLIC_DIRS = ["brand/app", "brand/logo", "brand/icons", "brand/icons-extra", "brand/mascots", "brand/mascots/sized", "brand/adult/logo", "brand/adult/mascots", "brand/adult/mascots/sized"];
+const PUBLIC_DIRS = ["brand/app", "brand/app-adult", "brand/logo", "brand/icons", "brand/icons-extra", "brand/mascots", "brand/mascots/sized", "brand/adult/logo", "brand/adult/mascots", "brand/adult/mascots/sized"];
 // Mascot PNGs are only the fallback for browsers without WebP; the app shows
 // the sized WebP copies (brandImages.js), so those are what work offline.
 const MASCOT_PNG = /^brand\/(adult\/)?mascots\/[^/]+\.png$/;
-const PUBLIC_FILES = ["manifest.webmanifest"];
+const PUBLIC_FILES = ["manifest.webmanifest", "manifest-kids.webmanifest"];
 const SHELL_EXT = /\.(js|css)$/;
 const PUBLIC_EXT = /\.(png|svg|ico|webp|webmanifest)$/;
 // Kept in the repo for reference only (CI working name / print size).
@@ -106,8 +106,9 @@ export default function pwaPlugin() {
     },
     generateBundle(_options, bundle) {
       const files = Object.keys(bundle);
-      const index = bundle["index.html"];
-      const html = index && index.type === "asset" ? String(index.source) : "";
+      const html = ["index.html", "kids/index.html"]
+        .map((name) => (bundle[name] && bundle[name].type === "asset" ? String(bundle[name].source) : ""))
+        .join("\n");
       const publicFiles = listPublic(publicDir);
       const precache = buildPrecache(files, publicFiles);
       const contents = publicFiles.map((f) => readFileSync(join(publicDir, f.slice(1))));
