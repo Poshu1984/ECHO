@@ -11,10 +11,10 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 // Small static files the app needs on first paint, plus mascots used by story
 // and kids screens. Fonts are deliberately not precached (CJK fonts are split
 // into ~100 slices; the runtime cache keeps the ones a learner actually uses).
-const PUBLIC_DIRS = ["brand/app", "brand/logo", "brand/icons", "brand/icons-extra", "brand/mascots", "brand/mascots/sized"];
+const PUBLIC_DIRS = ["brand/app", "brand/logo", "brand/icons", "brand/icons-extra", "brand/mascots", "brand/mascots/sized", "brand/adult/logo", "brand/adult/mascots", "brand/adult/mascots/sized"];
 // Mascot PNGs are only the fallback for browsers without WebP; the app shows
 // the sized WebP copies (brandImages.js), so those are what work offline.
-const MASCOT_PNG = /^brand\/mascots\/[^/]+\.png$/;
+const MASCOT_PNG = /^brand\/(adult\/)?mascots\/[^/]+\.png$/;
 const PUBLIC_FILES = ["manifest.webmanifest"];
 const SHELL_EXT = /\.(js|css)$/;
 const PUBLIC_EXT = /\.(png|svg|ico|webp|webmanifest)$/;
