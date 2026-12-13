@@ -224,7 +224,7 @@ describe("kids English UI text", () => {
 
   it("exit button says where it goes, and the IPA note exists", () => {
     assert.equal(t("zh", "kidsExitHold"), "回一般版");
-    assert.match(t("zh", "kidsExitHoldSub"), /家長/);
+    assert.match(t("zh", "kidsParentBtn"), /家長/);
     assert.match(t("zh", "kidsTipIpa"), /IPA/);
     assert.doesNotMatch(t("en", "kidsLockedEn"), /before to/);
   });
