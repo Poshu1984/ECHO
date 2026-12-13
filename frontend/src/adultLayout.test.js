@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 // Guards the adult typography/layout block in index.css (2026-12-13): readable sizes, touch-size targets,
 // a visible keyboard focus ring (the Alt shortcuts make keyboard use normal), and no leakage into the kids tree.
 const css = readFileSync(new URL("./index.css", import.meta.url), "utf8");
-const block = css.slice(css.indexOf("/* ===== 大人版排版與功能按鈕字型"));
+const block = css.slice(css.indexOf("/* ===== 大人版排版與功能按鈕字型"), css.indexOf("/* ===== 大人版 Neo-Brutalism"));
 
 function px(source, selector, prop) {
   const m = source.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{[^}]*?${prop}:\\s*([\\d.]+)(px|rem)`));
@@ -46,5 +46,46 @@ describe("adult typography and layout", () => {
       assert.ok(flat.split(",").every((part) => part.trim().startsWith(".app-shell")), `unscoped selector: ${s}`);
     }
     assert.doesNotMatch(block, /\.kids-/);
+  });
+});
+
+// Neo-Brutalism for the adult version only (2026-12-13): thick deep-teal borders, hard offset shadows,
+// a display face that does not fake-bold, and a reduced-motion escape. Kids keep their own look.
+const neo = css.slice(css.indexOf("/* ===== 大人版 Neo-Brutalism"));
+
+describe("adult neo-brutalism style", () => {
+  it("the block exists and every selector is scoped to .app-shell", () => {
+    assert.ok(css.includes("/* ===== 大人版 Neo-Brutalism"));
+    const body = neo.replace(/\/\*[\s\S]*?\*\//g, "");
+    const rules = body.match(/[^{}]+\{/g) || [];
+    for (const sel of rules) {
+      const s = sel.trim();
+      if (s.startsWith("@media") || s.startsWith("@font-face")) continue;
+      const flat = s.replace(/\([^)]*\)/g, "()");
+      assert.ok(flat.split(",").every((p) => p.trim().startsWith(".app-shell")), `unscoped selector: ${s}`);
+    }
+    assert.doesNotMatch(body, /\.kids-|:root/);
+  });
+
+  it("buttons and panels have 2px+ deep-teal borders and a hard (unblurred) shadow", () => {
+    assert.match(neo, /\.app-shell \.btn[^{]*\{[^}]*border:\s*2\.5px solid var\(--ls-ink\)/);
+    assert.match(neo, /box-shadow:\s*3px 3px 0 var\(--ls-ink\)/);
+    assert.doesNotMatch(neo, /box-shadow:[^;]*\d+px \d+px [1-9]\d*px/); // no blur radius
+  });
+
+  it("buttons press down on :active and the motion is switched off for reduced-motion users", () => {
+    assert.match(neo, /\.btn:active[^{]*\{[^}]*translate\(3px, 3px\)/);
+    assert.match(neo, /prefers-reduced-motion: reduce/);
+  });
+
+  it("the display family is a custom face with a 100-900 weight range (no synthetic bold) and CJK fallback", () => {
+    assert.match(neo, /@font-face\s*\{[^}]*font-family:\s*"Echo Display"[^}]*font-weight:\s*100 900/);
+    assert.match(neo, /archivo-black-latin-400-normal\.woff2/);
+    assert.match(neo, /--ad-display:\s*"Echo Display",\s*"Noto Sans TC"/);
+  });
+
+  it("Archivo Black's licence ships with the build", async () => {
+    const { FONT_FAMILIES } = await import("./pwa/pwaPlugin.js");
+    assert.ok(FONT_FAMILIES.includes("archivo-black"));
   });
 });

@@ -1852,3 +1852,39 @@ body:has(.app-shell) { background: #FBF4E2; }
 /* the composer's two tall buttons keep their labels on one line on a phone */
 .app-shell .composer .btn { padding: 0 8px; font-size: .92rem; }
 .app-shell .composer .btn .btn-mic-label { white-space: nowrap; }
+
+/* ===== 大人版 Neo-Brutalism（2026-12-13）=====
+   只用風格：粗深青邊框、硬陰影（無模糊）、按下位移；配色沿用 6 色。範圍限在 .app-shell，兒童版不受影響。
+   顯示字型 Archivo Black 只有 400 一個字重；宣告 100–900 範圍，避免 800 字重被瀏覽器合成假粗體，
+   中文字落到 Noto Sans TC。 */
+@font-face {
+  font-family: "Echo Display";
+  src: url("../node_modules/@fontsource/archivo-black/files/archivo-black-latin-400-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+.app-shell { --ad-display: "Echo Display", "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", system-ui, sans-serif; }
+.app-shell h1, .app-shell h2, .app-shell h3, .app-shell .nav-btn, .app-shell .btn-primary, .app-shell .btn-ok {
+  font-family: var(--ad-display);
+}
+.app-shell .btn {
+  border: 2.5px solid var(--ls-ink);
+  box-shadow: 3px 3px 0 var(--ls-ink);
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.app-shell .btn:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ls-ink); }
+.app-shell .btn:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ls-ink); }
+.app-shell .btn:disabled { box-shadow: none; }
+.app-shell .btn-line { background: var(--panel); }
+.app-shell .app-main > section {
+  border: 2.5px solid var(--ls-ink); border-radius: 14px; box-shadow: 4px 4px 0 var(--ls-ink);
+  margin-right: 4px; margin-bottom: 4px; /* room for the hard shadow */
+}
+.app-shell .field, .app-shell select.field { border: 2.5px solid var(--ls-ink); border-radius: 12px; }
+.app-shell .nav-btn { border: 2px solid var(--ls-ink); border-radius: 12px; }
+.app-shell .nav-btn.active { box-shadow: 3px 3px 0 var(--ls-ink); }
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .btn { transition: none; }
+  .app-shell .btn:hover:not(:disabled), .app-shell .btn:active:not(:disabled) { transform: none; }
+}
