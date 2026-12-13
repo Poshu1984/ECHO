@@ -277,7 +277,7 @@ function KidsMode({ ui, onExit }) {
       setFeedback("again");
       chime("again");
       const q = currentOf(state);
-      if (q && canHear) later(() => play(q.target), 450);
+      if (q && canHear) later(() => play(q.target), 250);
       return;
     }
     setFeedback("ok");

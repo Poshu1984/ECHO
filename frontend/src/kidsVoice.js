@@ -42,14 +42,23 @@ export function fileFor(text, manifest, course = HIRAGANA) {
 // Best first: the course's exact locale with a preferred name, then any
 // voice of that exact locale (so English is American, as the tips say),
 // then a preferred name in another locale of the language, then any.
+// Within each step a voice stored on the device wins over a network voice
+// (the "Online/Natural" ones): a network voice can take a second or more to
+// start, which a child tapping letters feels as lag.
 export function pickVoice(voices, course = HIRAGANA) {
   const lang = new RegExp(`^${course.lang}(-|_|$)`, "i");
   const mine = (voices || []).filter((v) => lang.test(v?.lang || ""));
   const exact = (v) => String(v.lang || "").replace("_", "-").toLowerCase() === course.speechLang.toLowerCase();
   const liked = (v) => course.voicePrefer.test(v.name || "");
-  return mine.find((v) => exact(v) && liked(v))
+  const onDevice = (v) => v.localService === true;
+  return mine.find((v) => exact(v) && liked(v) && onDevice(v))
+    || mine.find((v) => exact(v) && onDevice(v) && liked(v))
+    || mine.find((v) => exact(v) && liked(v))
+    || mine.find((v) => exact(v) && onDevice(v))
     || mine.find(exact)
+    || mine.find((v) => liked(v) && onDevice(v))
     || mine.find(liked)
+    || mine.find(onDevice)
     || mine[0]
     || null;
 }
