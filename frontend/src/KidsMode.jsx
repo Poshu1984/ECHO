@@ -394,6 +394,14 @@ function KidsMode({ ui, onExit }) {
   }
 
   const header = (
+    <>
+    <div className="panel app-header kids-brandbar">
+      <img src="/brand/logo/mark-primary.svg" alt="" width={46} height={46} className="brand-seal brand-seal-sm shrink-0" />
+      <div className="min-w-0 flex-1">
+        <div className="brand-lockup"><span className="brand-name">ECHO</span></div>
+        <div className="slogan slogan-inline">{kt("tagShort")}</div>
+      </div>
+    </div>
     <header className="kids-top">
       {screen !== "map" ? (
         <button
@@ -411,6 +419,7 @@ function KidsMode({ ui, onExit }) {
       </button>
       {screen !== "map" && note ? <p className="kids-note kids-note-top" role="status">{note}</p> : null}
     </header>
+    </>
   );
 
   if (!progress.band) {
