@@ -1050,7 +1050,7 @@ export default function App() {
       <div className="app-shell is-auth items-center justify-center">
         <form onSubmit={submitAuth} className="panel w-full max-w-md p-5 flex flex-col min-h-0 my-auto">
           <div className="brand-login-lockup">
-            <img src="/brand/logo/mark-primary.svg" alt="" width={64} height={64} className="brand-seal brand-seal-lg" />
+            <img src="/brand/adult/logo/mark-primary.svg" alt="" width={64} height={64} className="brand-seal brand-seal-lg" />
             <span className="brand-name brand-name-lg">ECHO</span>
           </div>
           <img {...lineupImg()} alt="" className="brand-lineup mx-auto" decoding="async" />
@@ -1180,7 +1180,7 @@ export default function App() {
     <div className="app-shell">
       {voiceWait && <p role="status" className="voice-wait">{tr("voiceLoading")}</p>}
       <header className="panel app-header">
-        <img src="/brand/logo/mark-primary.svg" alt="" width={46} height={46} className="brand-seal brand-seal-sm shrink-0" />
+        <img src="/brand/adult/logo/mark-primary.svg" alt="" width={46} height={46} className="brand-seal brand-seal-sm shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="brand-lockup">
             <span className="brand-name">ECHO</span>
@@ -1192,7 +1192,7 @@ export default function App() {
           </div>
         </div>
         <button type="button" className="btn btn-kids shrink-0" onClick={() => { resetTrack(); stopMic(); setKidsOpen(true); }}>
-          <img src="/brand/mascots/nami-hello.svg" alt="" aria-hidden="true" width={30} height={34} />
+          <img src="/brand/adult/mascots/nami-hello.svg" alt="" aria-hidden="true" width={30} height={34} />
           <span>{tr("kidsEntry")}</span>
         </button>
         <button className="btn btn-ghost shrink-0" style={{ minHeight: 44, padding: "0 12px" }} onClick={() => { resetTrack(); stopMic(); clearSession(); setUser(null); }}>

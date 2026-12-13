@@ -10,6 +10,7 @@ describe("ECHO brand assets", () => {
   it("ships the logo, app icons and UI icons the app references", () => {
     for (const file of [
       "brand/logo/mark-primary.svg", "brand/mascots/lingostep-lineup.png",
+      "brand/adult/logo/mark-primary.svg", "brand/adult/mascots/lingostep-lineup.png", "brand/adult/mascots/nami-hello.svg",
       "brand/app/lingostep-180.png", "brand/app/lingostep-192.png", "brand/app/lingostep-512.png", "brand/app/favicon.svg",
       ...["speak", "listen", "read", "grammar", "write", "retry", "confused", "review", "mastered"].map((n) => `brand/icons/${n}.svg`),
     ]) assert.ok(existsSync(new URL(file, pub)), file);
@@ -35,5 +36,18 @@ describe("ECHO brand assets", () => {
 
   it("uses the new slogan in every UI language", () => {
     for (const ui of UI_LANGS) assert.doesNotMatch(t(ui.id, "tagShort"), /YOUR FUTURE/, ui.id);
+  });
+
+  it("adult art is recoloured to the 2026-12-13 palette while the original (kids) art keeps the CI v2 colours", () => {
+    const OLD = ["#392477", "#D9F36B", "#CEC0FF", "#FF875B", "#691F37", "#212033", "#FAF8F2"];
+    const NEW = ["#416B66", "#2A4343", "#F1D49A", "#C0C29D", "#D35E36", "#7A2E14"];
+    const svgs = ["logo/mark-primary.svg", "mascots/lingostep-lineup.svg", ...["koto", "pip", "nami"].flatMap((w) => ["hello", "focus", "celebrate"].map((l) => `mascots/${w}-${l}.svg`))];
+    for (const f of svgs) {
+      const adult = readFileSync(new URL(`brand/adult/${f}`, pub), "utf8").toUpperCase();
+      const original = readFileSync(new URL(`brand/${f}`, pub), "utf8").toUpperCase();
+      for (const c of OLD) assert.ok(!adult.includes(c), `${f}: adult art still has ${c}`);
+      for (const c of NEW) assert.ok(!original.includes(c), `${f}: original (kids) art must not take adult colour ${c}`);
+      assert.ok(NEW.some((c) => adult.includes(c)), `${f}: no new palette colour found`);
+    }
   });
 });

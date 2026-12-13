@@ -41,8 +41,8 @@ describe("responsive brand images", () => {
   });
 
   it("falls back to safe names and keeps the original aspect ratio", () => {
-    assert.equal(mascotImg("../../etc", "x").src, "/brand/mascots/koto-hello.png");
-    assert.equal(mascotImg("pip", "focus").src, "/brand/mascots/pip-focus.png");
+    assert.equal(mascotImg("../../etc", "x").src, "/brand/adult/mascots/koto-hello.png");
+    assert.equal(mascotImg("pip", "focus").src, "/brand/adult/mascots/pip-focus.png");
     assert.deepEqual([mascotImg("nami").width, mascotImg("nami").height], [720, 810]);
     assert.deepEqual([lineupImg().width, lineupImg().height], [1920, 810]);
     assert.match(mascotImg("pip").srcSet, /pip-hello-160\.webp 160w, .*pip-hello-480\.webp 480w$/);
