@@ -1815,3 +1815,40 @@ body:has(.app-shell) { background: #FBF4E2; }
 .nav-btn .kbd { top: 2px; right: 50%; transform: translateX(50%); }
 /* a narrow window has no room for caps in the header (Alt+K / Alt+L / Alt+/ still work) */
 @media (max-width: 560px) { .app-header .kbd, .app-header .hk-open { display: none; } }
+
+/* ===== 大人版排版與功能按鈕字型（2026-12-13）=====
+   只改字級、字重、圓角、間距與焦點框，不改配色；範圍限在 .app-shell（兒童版不受影響）。 */
+.app-shell .btn {
+  min-height: 48px; padding: 0 20px; border-radius: 14px; gap: .4em;
+  font-size: 1rem; font-weight: 700; letter-spacing: .02em; line-height: 1.2;
+}
+.app-shell .btn-primary, .app-shell .btn-ok { font-weight: 800; }
+.app-shell .btn-mini { min-height: 40px; padding: 0 14px; border-radius: 12px; font-size: .92rem; }
+.app-shell .btn-wrap { padding: 12px 18px; line-height: 1.4; }
+.app-shell .nav-btn { min-height: 64px; gap: 4px; font-size: 13px; font-weight: 700; letter-spacing: .02em; }
+.app-shell .nav-btn .nav-label { line-height: 1.15; }
+.app-shell .nav-btn .kbd, .app-shell .kbd { font-size: .7rem; }
+.app-shell .nav-btn .kbd { height: 1.35em; }
+.app-shell .app-main > section { padding: 18px 20px; }
+.app-shell h2 { font-size: 1.3rem; font-weight: 800; line-height: 1.25; letter-spacing: 0; margin-bottom: 4px; }
+.app-shell .field, .app-shell select.field { min-height: 48px; font-size: 1rem; }
+/* karaoke words were separated by about 11px (padding + margin + space); keep the tap area, close the gaps */
+.app-shell .beat { margin: 0 0 2px; padding: 1px; }
+.app-shell .beat-line { line-height: 1.8; }
+/* a single word shown on its own (vocabulary) is the question: it must not look disabled */
+.app-shell .beat-hero .beat:not(.on):not(.done) { color: var(--ls-ink); }
+/* keyboard users (and the new Alt shortcuts) need to see where focus is */
+.app-shell :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--ad-accent); outline-offset: 2px;
+}
+.app-shell .field:focus-visible { outline-offset: 0; }
+.app-shell .app-header .btn { min-height: 44px; padding: 0 14px; font-size: .95rem; }
+@media (max-width: 560px) {
+  .app-shell .app-main > section { padding: 14px 14px; }
+  .app-shell .nav-btn { min-height: 60px; }
+  .app-shell h2 { font-size: 1.12rem; }
+  .app-shell .app-header .btn { padding: 0 10px; }
+}
+/* the composer's two tall buttons keep their labels on one line on a phone */
+.app-shell .composer .btn { padding: 0 8px; font-size: .92rem; }
+.app-shell .composer .btn .btn-mic-label { white-space: nowrap; }
