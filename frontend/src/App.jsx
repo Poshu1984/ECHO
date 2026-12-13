@@ -33,7 +33,7 @@ import {
 import { codeOfSpeech, lookupBeats, lookupLocal, parseTranslatePayload, pairLang, speechOf, spokenSide } from "./translate.js";
 import { computeScore, fakeFriends, loadWeek, recordPractice } from "./score.js";
 import { isSaved, loadSaves, removeSave, savePassage } from "./bookmarks.js";
-import { createRecognizer, ensureMicPermission, micErrorKey, speechSupported } from "./speech.js";
+import { createRecognizer, ensureMicPermission, isTalkKey, micErrorKey, speechSupported } from "./speech.js";
 import { rememberKey } from "./vary.js";
 import { loadMastery, recordAttempt, statsFor } from "./mastery.js";
 import {
@@ -110,6 +110,10 @@ export default function App() {
   const playSeq = useRef(0);
   const holdRef = useRef(false);
   const heldTextRef = useRef("");
+  const inputRef = useRef(null);
+  const keyHoldRef = useRef(false);
+  const talkRef = useRef({});
+  const [micReview, setMicReview] = useState(false);
   const listeningRef = useRef(false);
   const endingHoldRef = useRef(false);
   const seenRef = useRef({ vocab: [], examples: [], scenes: [], exams: [], articles: [], greet: [] });
@@ -629,9 +633,10 @@ export default function App() {
 
   async function beginHoldMic(event) {
     if (busyRef.current || holdRef.current || listeningRef.current) return;
-    event.preventDefault();
-    try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* ignore */ }
+    event?.preventDefault?.();
+    try { event?.currentTarget?.setPointerCapture?.(event.pointerId); } catch { /* ignore */ }
     holdRef.current = true;
+    setMicReview(false);
     heldTextRef.current = "";
     setInput("");
     setErr("");
@@ -720,8 +725,46 @@ export default function App() {
     stopMic();
     heldTextRef.current = "";
     endingHoldRef.current = false;
-    if (text) sendText(text);
+    // Let the learner fix the text before it goes out; Send or Enter sends it.
+    if (text) {
+      setInput(text);
+      setMicReview(true);
+      inputRef.current?.focus?.();
+    }
   }
+
+  // Hold Space to talk (chat tab, not while typing), release to review.
+  talkRef.current = { begin: beginHoldMic, end: endHoldMic, active: tab === "chat" && !kidsOpen };
+  useEffect(() => {
+    function down(e) {
+      if (!talkRef.current.active || !isTalkKey(e)) return;
+      e.preventDefault();
+      if (e.repeat || keyHoldRef.current) return;
+      keyHoldRef.current = true;
+      talkRef.current.begin(e);
+    }
+    function up(e) {
+      if (!keyHoldRef.current || (e.key !== " " && e.code !== "Space")) return;
+      e.preventDefault();
+      keyHoldRef.current = false;
+      talkRef.current.end();
+    }
+    function lost() {
+      if (!keyHoldRef.current) return;
+      keyHoldRef.current = false;
+      talkRef.current.end();
+    }
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", lost);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", lost);
+    };
+  }, []);
+
+  useEffect(() => { if (!input) setMicReview(false); }, [input]);
 
   async function askJson(system, userMsg, maxTokens = 800, temperature = 0.95) {
     if (!canCallLlm()) {
@@ -1315,8 +1358,9 @@ export default function App() {
             {err && <p className="notice mt-1">{err}</p>}
             <div className="composer">
               <textarea
+                ref={inputRef}
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => { setInput(e.target.value); setMicReview(false); }}
                 className="field"
                 rows={2}
                 placeholder={listening ? tr("listeningHold") : tr("composerPh")}
@@ -1351,7 +1395,7 @@ export default function App() {
                 <button disabled={busy} onClick={send} className="btn btn-primary">{tr("send")}</button>
               </div>
             </div>
-            <p className="mic-hint">{tr("micBtHint")}</p>
+            <p className="mic-hint" role="status">{micReview ? tr("micReview") : `${tr("micBtHint")} ${tr("micHotkey")}`}</p>
           </section>
         )}
 

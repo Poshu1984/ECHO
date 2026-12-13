@@ -129,3 +129,15 @@ export function createRecognizer(lang, handlers = {}) {
     },
   };
 }
+
+// Push-to-talk hotkey: the Space bar, but never while a grown-up is typing or
+// pressing a button/link, and never with a modifier held (those are shortcuts).
+const TYPING_TAGS = /^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/i;
+
+export function isTalkKey(event) {
+  if (!event || (event.key !== " " && event.code !== "Space")) return false;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return false;
+  const el = event.target;
+  if (el && (el.isContentEditable || TYPING_TAGS.test(el.tagName || ""))) return false;
+  return true;
+}

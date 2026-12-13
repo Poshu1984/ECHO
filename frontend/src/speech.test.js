@@ -117,3 +117,26 @@ describe("joinText", () => {
     assert.equal(joinText(" a ", "", null, "b"), "a b");
   });
 });
+
+import { isTalkKey } from "./speech.js";
+
+describe("push-to-talk hotkey", () => {
+  const key = (over) => ({ key: " ", code: "Space", target: { tagName: "BODY" }, ...over });
+  it("Space on the page body starts talking", () => {
+    assert.equal(isTalkKey(key()), true);
+  });
+  it("Space while typing stays a space", () => {
+    for (const tagName of ["TEXTAREA", "INPUT", "SELECT"]) assert.equal(isTalkKey(key({ target: { tagName } })), false);
+    assert.equal(isTalkKey(key({ target: { tagName: "DIV", isContentEditable: true } })), false);
+  });
+  it("Space on a button or link keeps its normal action", () => {
+    assert.equal(isTalkKey(key({ target: { tagName: "BUTTON" } })), false);
+    assert.equal(isTalkKey(key({ target: { tagName: "A" } })), false);
+  });
+  it("ignores shortcuts and IME composition", () => {
+    for (const mod of ["ctrlKey", "metaKey", "altKey", "isComposing"]) assert.equal(isTalkKey(key({ [mod]: true })), false);
+  });
+  it("ignores other keys", () => {
+    assert.equal(isTalkKey(key({ key: "a", code: "KeyA" })), false);
+  });
+});
