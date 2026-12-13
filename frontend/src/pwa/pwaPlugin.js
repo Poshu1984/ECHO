@@ -62,7 +62,7 @@ export function fontLicenses(nodeModules, families) {
     return `==== @fontsource/${name} ====\n${text.trim()}\n`;
   }).join("\n");
 }
-export const FONT_FAMILIES = ["lilita-one", "manrope", "noto-sans-tc", "noto-sans-jp", "noto-sans-kr"];
+export const FONT_FAMILIES = ["archivo-black", "lilita-one", "manrope", "noto-sans-tc", "noto-sans-jp", "noto-sans-kr"];
 
 export function coreSource(src) {
   return src.replace(/^export\s+/gm, "");
