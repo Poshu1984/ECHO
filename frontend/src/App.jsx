@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isKidsPath, leaveKidsPath } from "./kidsEntry.js";
-import { HotkeyHelp, Kbd } from "./Hotkeys.jsx";
-import { ariaKeys, isMacPlatform, matchHotkey } from "./hotkeys.js";
+import { HotkeyHelp } from "./Hotkeys.jsx";
+import { TOUCH_QUERY, ariaKeys, isMacPlatform, isTouchDevice, matchHotkey } from "./hotkeys.js";
 import { api, clearSession, loadUser, setSession } from "./api.js";
 import { shouldDropSession } from "./pwa/net.js";
 import { useOnline } from "./pwa/useOnline.js";
@@ -120,6 +120,14 @@ export default function App() {
   const helpRef = useRef(false);
   const authFormRef = useRef(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [touch, setTouch] = useState(isTouchDevice);
+  useEffect(() => {
+    const mq = window.matchMedia?.(TOUCH_QUERY);
+    if (!mq) return undefined;
+    const on = () => setTouch(mq.matches);
+    mq.addEventListener?.("change", on);
+    return () => mq.removeEventListener?.("change", on);
+  }, []);
   const [micReview, setMicReview] = useState(false);
   const listeningRef = useRef(false);
   const endingHoldRef = useRef(false);
@@ -1071,8 +1079,8 @@ export default function App() {
     }
   }, [highlight, tab, trackId]);
 
-  // Keyboard shortcuts (Alt + key). hk() registers the handler for this render and returns the key cap for the
-  // button that owns it; a disabled button, or a second button asking for the same key, gets no key cap.
+  // Keyboard shortcuts (Alt + key). hk() registers the handler for this render. Buttons no longer show a key cap
+  // (2026-12-13, owner's request); the list of keys lives in the help sheet (Alt + / or the keyboard button).
   const hotkeys = {};
   hkRef.current = hotkeys;
   helpRef.current = helpOpen;
@@ -1080,7 +1088,7 @@ export default function App() {
   const hk = (id, fn, disabled = false) => {
     if (disabled || hotkeys[id]) return null;
     hotkeys[id] = fn;
-    return <Kbd id={id} mac={mac} />;
+    return null;
   };
   const HK_ORDER = ["primary", "mic", "next", "fresh", "listen", "loop", "stop", "reveal", "zh", "save", "rate", "score", "switchAuth", "install", "kids", "logout", "help"];
   const HK_NAMES = {
@@ -1096,7 +1104,7 @@ export default function App() {
   };
   const openKids = () => { resetTrack(); stopMic(); setHelpOpen(false); setKidsOpen(true); };
   const doLogout = () => { resetTrack(); stopMic(); setHelpOpen(false); clearSession(); setUser(null); };
-  const helpView = () => (helpOpen ? (
+  const helpView = () => (helpOpen && !touch ? (
     <HotkeyHelp
       mac={mac}
       tr={tr}
@@ -1137,7 +1145,7 @@ export default function App() {
               {installHint && <p className="text-sm mt-2 text-[var(--mute)]">{tr("installHint")}</p>}
             </>
           )}
-          <button type="button" className="btn btn-ghost hk-open w-full mt-2 text-sm" onClick={toggleHelp}>⌨ {tr("hkTitle")}{hk("help", toggleHelp)}</button>
+          {!touch && <button type="button" className="btn btn-ghost hk-open w-full mt-2 text-sm" onClick={toggleHelp}>⌨ {tr("hkTitle")}{hk("help", toggleHelp)}</button>}
         </form>
         {helpView()}
       </div>
@@ -1258,9 +1266,11 @@ export default function App() {
           <img src="/brand/adult/mascots/nami-hello.svg" alt="" aria-hidden="true" width={30} height={34} />
           <span>{tr("kidsEntry")}</span>{hk("kids", openKids)}
         </button>
-        <button type="button" className="btn btn-ghost hk-open shrink-0" style={{ minHeight: 44, padding: "0 12px" }} onClick={toggleHelp} aria-label={tr("hkTitle")} title={tr("hkTitle")}>
-          ⌨{hk("help", toggleHelp)}
-        </button>
+        {!touch && (
+          <button type="button" className="btn btn-ghost hk-open shrink-0" style={{ minHeight: 44, padding: "0 12px" }} onClick={toggleHelp} aria-label={tr("hkTitle")} title={tr("hkTitle")}>
+            ⌨{hk("help", toggleHelp)}
+          </button>
+        )}
         <button className="btn btn-ghost shrink-0" style={{ minHeight: 44, padding: "0 12px" }} onClick={doLogout}>
           {tr("logout")}{hk("logout", doLogout)}
         </button>

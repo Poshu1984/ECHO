@@ -47,6 +47,13 @@ export function isMacPlatform(nav = typeof navigator === "undefined" ? undefined
   return /Mac/i.test(nav.platform || "") || /Macintosh/i.test(nav.userAgent || "");
 }
 
+// Phones and tablets: the primary pointer is a finger and there is no hover. A touch laptop still has a mouse or
+// trackpad as its primary pointer, so it keeps the shortcuts. The page decides this itself, no setting needed.
+export const TOUCH_QUERY = "(hover: none) and (pointer: coarse)";
+export function isTouchDevice(win = typeof window === "undefined" ? undefined : window) {
+  try { return !!win?.matchMedia?.(TOUCH_QUERY).matches; } catch { return false; }
+}
+
 function codeLabel(code, mac) {
   if (code === "Enter") return mac ? "↵" : "Enter";
   if (code === "Minus") return "-";
