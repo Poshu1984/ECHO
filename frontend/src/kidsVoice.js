@@ -92,6 +92,30 @@ export async function hasRecordings(course = HIRAGANA) {
 
 let player = null;
 let seq = 0;
+
+// Clips fetched ahead of time, so a tap plays at once instead of waiting for
+// the download. Small on purpose: one course is a few dozen short clips.
+const preloaded = new Map();
+const PRELOAD_MAX = 160;
+
+// Starts downloading the recorded clips for `texts` (letters, words). Does
+// nothing when the course has no recordings. Returns how many were queued.
+export async function preloadKidsAudio(course, texts) {
+  if (typeof Audio === "undefined") return 0;
+  const manifest = await loadManifest(undefined, course);
+  let queued = 0;
+  for (const text of texts || []) {
+    const url = fileFor(text, manifest, course);
+    if (!url || preloaded.has(url) || preloaded.size >= PRELOAD_MAX) continue;
+    const clip = new Audio();
+    clip.preload = "auto";
+    clip.src = url;
+    try { clip.load?.(); } catch { /* the first play will fetch it */ }
+    preloaded.set(url, clip);
+    queued += 1;
+  }
+  return queued;
+}
 function synth() {
   return typeof window !== "undefined" ? window.speechSynthesis : null;
 }
@@ -138,7 +162,8 @@ export async function sayIn(course, text, { slow = false } = {}) {
   const url = fileFor(text, manifest, course);
   if (url && typeof Audio !== "undefined") {
     try {
-      const a = new Audio(url);
+      const a = preloaded.get(url) || new Audio(url);
+      try { a.currentTime = 0; } catch { /* not seekable yet: plays from the start anyway */ }
       a.playbackRate = slow ? 0.85 : 1;
       player = a;
       await a.play();
