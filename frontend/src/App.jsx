@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isKidsPath, leaveKidsPath } from "./kidsEntry.js";
 import { api, clearSession, loadUser, setSession } from "./api.js";
 import { shouldDropSession } from "./pwa/net.js";
 import { useOnline } from "./pwa/useOnline.js";
@@ -58,7 +59,7 @@ export default function App() {
   const [authErr, setAuthErr] = useState("");
   const [ui, setUi] = useState(localStorage.getItem("echoo-ui") || "zh");
   const [kidsOpen, setKidsOpen] = useState(() => {
-    try { return localStorage.getItem("echo-kids-open") === "1"; } catch { return false; }
+    try { return isKidsPath(window.location.pathname) || localStorage.getItem("echo-kids-open") === "1"; } catch { return false; }
   });
   const [tab, setTab] = useState("chat");
   const [lang, setLang] = useState(LEARN_LANGS[0]);
@@ -1173,7 +1174,7 @@ export default function App() {
   }
 
   if (kidsOpen) {
-    return <KidsMode ui={ui} onExit={() => setKidsOpen(false)} />;
+    return <KidsMode ui={ui} onExit={() => { leaveKidsPath(); setKidsOpen(false); }} />;
   }
 
   return (

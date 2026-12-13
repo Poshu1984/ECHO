@@ -3,7 +3,7 @@
 
 Input : public/brand/mascots/*.svg and public/brand/logo/mark-primary.svg (the original CI v2 art, untouched;
         the kids version keeps using them).
-Output: public/brand/adult/{logo,mascots,mascots/sized}  (SVG, PNG fallbacks, WebP in 3 widths, line-up in 3 widths)
+Output: public/brand/adult/{logo,mascots,mascots/sized} and public/brand/app-adult/ (installed-app + tab icons)  (SVG, PNG fallbacks, WebP in 3 widths, line-up in 3 widths)
 Needs : rsvg-convert (librsvg) and Pillow.   Run from frontend/:  python3 scripts/build-adult-brand.py
 Only colours change; every path, size and pose is the original geometry.
 """
@@ -49,7 +49,29 @@ def webp(png_path: Path, out: Path, w: int):
     im.save(out, "WEBP", quality=86, method=6)
 
 
+def app_icons():
+    """Adult installed-app / tab icons: the original public/brand/app art, recoloured. Kids keep brand/app."""
+    src, dst = ROOT / "app", ROOT / "app-adult"
+    dst.mkdir(exist_ok=True)
+    for name in ("favicon.svg", "android-foreground.svg", "android-background.svg"):
+        (dst / name).write_text(recolour((src / name).read_text()))
+    def raster(svg, size, out):
+        subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "-o", str(out), str(svg)], check=True)
+    for size in (16, 32, 48, 180, 192, 512, 1024):
+        raster(dst / "favicon.svg", size, dst / f"lingostep-{size}.png")
+    # maskable: background + foreground (the foreground art already sits inside the safe zone)
+    raster(dst / "android-background.svg", 512, dst / "_bg.png")
+    raster(dst / "android-foreground.svg", 512, dst / "_fg.png")
+    bg, fg = Image.open(dst / "_bg.png").convert("RGBA"), Image.open(dst / "_fg.png").convert("RGBA")
+    Image.alpha_composite(bg, fg).convert("RGB").save(dst / "lingostep-maskable-512.png")
+    (dst / "_bg.png").unlink(); (dst / "_fg.png").unlink()
+    for size in (16, 32, 48, 180, 192, 512, 1024):  # RGB like the originals
+        Image.open(dst / f"lingostep-{size}.png").convert("RGB").save(dst / f"lingostep-{size}.png")
+    Image.open(dst / "lingostep-48.png").save(dst / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
+
+
 def main():
+    app_icons()
     for d in ("logo", "mascots", "mascots/sized"):
         (OUT / d).mkdir(parents=True, exist_ok=True)
     mark = recolour((ROOT / "logo" / "mark-primary.svg").read_text())

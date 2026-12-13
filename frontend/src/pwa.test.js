@@ -72,6 +72,8 @@ test("buildPrecache: shell first, JS/CSS from the bundle, fonts left to runtime"
 test("listPublic: includes manifest, icons and mascots that exist on disk", () => {
   const files = listPublic(new URL("../public", import.meta.url).pathname);
   assert.ok(files.includes("/manifest.webmanifest"));
+  assert.ok(files.includes("/manifest-kids.webmanifest"), "kids install manifest works offline");
+  assert.ok(files.includes("/brand/app-adult/lingostep-192.png"), "adult app icons precached");
   assert.ok(files.includes("/brand/logo/mark-primary.svg"), "kids header logo must work offline");
   assert.ok(files.includes("/brand/adult/logo/mark-primary.svg"), "adult header logo must work offline");
   assert.ok(files.some((f) => f.startsWith("/brand/mascots/")));
