@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isKidsPath, leaveKidsPath } from "./kidsEntry.js";
 import { HotkeyHelp } from "./Hotkeys.jsx";
+import { playSfx, sfx } from "./sfx.js";
 import { TOUCH_QUERY, ariaKeys, isMacPlatform, isTouchDevice, matchHotkey } from "./hotkeys.js";
 import { api, clearSession, loadUser, setSession } from "./api.js";
 import { shouldDropSession } from "./pwa/net.js";
@@ -128,6 +129,7 @@ export default function App() {
     mq.addEventListener?.("change", on);
     return () => mq.removeEventListener?.("change", on);
   }, []);
+  const [sfxPrefs, setSfxPrefs] = useState(() => sfx.get());
   const [micReview, setMicReview] = useState(false);
   const listeningRef = useRef(false);
   const endingHoldRef = useRef(false);
@@ -439,6 +441,7 @@ export default function App() {
 
   function goTab(id) {
     if (id === tab) return;
+    playSfx("tab");
     resetTrack();
     stopMic();
     setErr("");
@@ -457,6 +460,7 @@ export default function App() {
   async function sendText(raw) {
     const text = String(raw || "").trim();
     if (!text || busyRef.current) return;
+    playSfx("send");
     busyRef.current = true;
     stopMic();
     resetTrack();
@@ -605,6 +609,7 @@ export default function App() {
   const standalone = typeof window !== "undefined" && (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone);
 
   async function startChat() {
+    playSfx("start");
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -829,6 +834,7 @@ export default function App() {
       return;
     }
     const ok = drillPick === quizAnswer(item);
+    playSfx(ok ? "right" : "wrong");
     setDrillChecked(true);
     setErr("");
     setMastery(recordAttempt(lang.code, mode, itemTag(item, mode), ok));
@@ -1079,6 +1085,19 @@ export default function App() {
     }
   }, [highlight, tab, trackId]);
 
+  // Error message appears -> one low "no" sound.
+  useEffect(() => { if (err) playSfx("error"); }, [err]);
+  // Any other button press gets a very short tap, unless a specific sound just played (right / wrong / send ...).
+  useEffect(() => {
+    const onClick = (e) => {
+      const b = e.target?.closest?.("button");
+      if (!b || b.disabled || b.closest(".beat, .hk-layer") || !sfx.quietFor(60)) return;
+      playSfx("tap");
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
+
   // Keyboard shortcuts (Alt + key). hk() registers the handler for this render. Buttons no longer show a key cap
   // (2026-12-13, owner's request); the list of keys lives in the help sheet (Alt + / or the keyboard button).
   const hotkeys = {};
@@ -1295,6 +1314,17 @@ export default function App() {
           <section className="panel">
             <h2>{tr("settings")}</h2>
             <div className="scroll-pane mt-3 space-y-3">
+            <div className="block text-sm">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={sfxPrefs.on} onChange={(e) => { sfx.setEnabled(e.target.checked); setSfxPrefs(sfx.get()); if (e.target.checked) playSfx("right"); }} />
+                {tr("sfxOn")}
+              </label>
+              <label className="block mt-2">{tr("sfxVolume")}
+                <input type="range" min="0" max="100" step="5" value={Math.round(sfxPrefs.vol * 100)} disabled={!sfxPrefs.on} className="w-full"
+                  onChange={(e) => { sfx.setVolume(Number(e.target.value) / 100); setSfxPrefs(sfx.get()); }}
+                  onPointerUp={() => playSfx("right")} />
+              </label>
+            </div>
             <label className="block text-sm">{tr("uiLang")}
               <select value={ui} onChange={(e) => setUi(e.target.value)} className="field mt-1">
                 <option value="zh">繁體中文</option>
@@ -1553,7 +1583,7 @@ export default function App() {
                   <button className="btn btn-accent btn-mini" onClick={() => playPassageFrom(0, beat.loop, passage)}>{tr("playAll")}{hk("listen", () => playPassageFrom(0, beat.loop, passage))}</button>
                   <button className="btn btn-ghost btn-mini" onClick={() => resetTrack()}>{tr("stop")}{hk("stop", () => resetTrack())}</button>
                   <button className="btn btn-ghost btn-mini" onClick={() => setShowZh((v) => !v)}>{showZh ? tr("hideZh") : tr("showZh")}{hk("zh", () => setShowZh((v) => !v))}</button>
-                  <button className="btn btn-line btn-mini" onClick={() => setSaves(savePassage(passage))}>{isSaved(passage.id) ? tr("saved") : tr("save")}{hk("save", () => setSaves(savePassage(passage)))}</button>
+                  <button className="btn btn-line btn-mini" onClick={() => { playSfx("save"); setSaves(savePassage(passage)); }}>{isSaved(passage.id) ? tr("saved") : tr("save")}{hk("save", () => { playSfx("save"); setSaves(savePassage(passage)); })}</button>
                   <button className="btn btn-ghost btn-mini" disabled={busy} onClick={generatePassage}>{tr("newPassage")}{hk("fresh", generatePassage, busy)}</button>
                   {["slow", "normal", "fast"].map((id) => (
                     <button key={id} className={`btn btn-mini ${rate === id ? "btn-accent" : "btn-ghost"}`} onClick={() => { setRate(id); trackRef.current = { id: "", tokens: [], text: "", mode: "", key: "" }; }}>{tr(id)}{rate === id ? hk("rate", cycleRate) : null}</button>
