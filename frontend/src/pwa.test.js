@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { fileURLToPath } from "node:url";
 import { routeFor, cacheable, cachesToDelete, trimList, RUNTIME_CACHE, SHELL_PREFIX } from "./pwa/swCore.js";
 import { buildPrecache, listPublic, renderSw, versionFor, coreSource } from "./pwa/pwaPlugin.js";
 import { fetchJson, isNetworkError, readOnline, shouldDropSession, NETWORK } from "./pwa/net.js";
@@ -70,10 +71,10 @@ test("buildPrecache: shell first, JS/CSS from the bundle, fonts left to runtime"
 });
 
 test("listPublic: includes manifest, icons and mascots that exist on disk", () => {
-  const files = listPublic(new URL("../public", import.meta.url).pathname);
+  const files = listPublic(fileURLToPath(new URL("../public", import.meta.url)));
   assert.ok(files.includes("/manifest.webmanifest"));
   assert.ok(files.includes("/manifest-kids.webmanifest"), "kids install manifest works offline");
-  assert.ok(files.includes("/brand/app-adult/lingostep-192.png"), "adult app icons precached");
+  assert.ok(files.includes("/brand/app-adult/echo-ripple-192.png"), "adult app icons precached");
   assert.ok(files.includes("/brand/logo/mark-primary.svg"), "kids header logo must work offline");
   assert.ok(files.includes("/brand/adult/logo/mark-primary.svg"), "adult header logo must work offline");
   assert.ok(files.some((f) => f.startsWith("/brand/mascots/")));
@@ -90,6 +91,29 @@ test("listPublic: includes manifest, icons and mascots that exist on disk", () =
   for (const icon of manifest.icons) assert.ok(files.includes(icon.src), `manifest icon ${icon.src} is precached`);
 });
 
+test("adult PWA uses versioned ripple icons and kids keeps its own install identity", () => {
+  const adult = JSON.parse(readFileSync(new URL("../public/manifest.webmanifest", import.meta.url)));
+  const kids = JSON.parse(readFileSync(new URL("../public/manifest-kids.webmanifest", import.meta.url)));
+  assert.equal(adult.id, "/");
+  assert.equal(kids.id, "/kids/");
+  assert.deepEqual(adult.icons.map((icon) => [icon.src, icon.sizes, icon.purpose]), [
+    ["/brand/app-adult/echo-ripple-192.png", "192x192", "any"],
+    ["/brand/app-adult/echo-ripple-512.png", "512x512", "any"],
+    ["/brand/app-adult/echo-ripple-maskable-512.png", "512x512", "maskable"],
+  ]);
+  assert.ok(kids.icons.every((icon) => icon.src.startsWith("/brand/app/lingostep-")));
+  for (const icon of adult.icons) {
+    const png = readFileSync(new URL("../public" + icon.src, import.meta.url));
+    const size = Number(icon.sizes.split("x")[0]);
+    assert.equal(png.readUInt32BE(16), size);
+    assert.equal(png.readUInt32BE(20), size);
+    assert.equal(png[25], 2, "fully opaque RGB PNG");
+  }
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.ok(html.includes("/brand/app-adult/echo-ripple-180.png"));
+  assert.ok(html.includes("/brand/app-adult/echo-ripple.svg"));
+});
+
 test("versionFor: changes whenever the file list or index.html changes", () => {
   const a = versionFor(["/", "/assets/a.js"], "<html>");
   assert.equal(a, versionFor(["/", "/assets/a.js"], "<html>"));
@@ -100,7 +124,7 @@ test("versionFor: changes whenever the file list or index.html changes", () => {
 
 test("fontLicenses: bundles the OFL text of every self-hosted family", async () => {
   const { fontLicenses, FONT_FAMILIES } = await import("./pwa/pwaPlugin.js");
-  const text = fontLicenses(new URL("../node_modules", import.meta.url).pathname, FONT_FAMILIES);
+  const text = fontLicenses(fileURLToPath(new URL("../node_modules", import.meta.url)), FONT_FAMILIES);
   for (const f of FONT_FAMILIES) assert.match(text, new RegExp(`@fontsource/${f}`));
   assert.match(text, /SIL OPEN FONT LICENSE/i);
 });
